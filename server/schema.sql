@@ -487,11 +487,28 @@ declare n integer; near integer; begin
   return (select json_build_object('id', p.id, 'role', p.role, 'hash', w.hash)::text from profiles p join app.passwords w on w.profile_id = p.id where lower(p.email) = lower(mail));
 end $$;
 create function app.failed_login(mail text, address text) returns text language sql security definer as $$ insert into app.attempts values (lower(mail), address); select 'true' $$;
+-- ---------- automatic backup ----------
+-- Once a day, when somebody signs in, a copy of every table is kept here. The newest 14 copies stay.
+create table app.backups (id integer generated always as identity primary key, at timestamptz not null default now(), data jsonb not null);
+alter table app.backups enable row level security;
+create function app.backup() returns void language plpgsql security definer set search_path = public as $$
+declare t text; list jsonb; everything jsonb := '{}'; begin
+  if exists (select 1 from app.backups where at > now() - interval '20 hours') then return; end if;
+  for t in select tablename from pg_tables where schemaname = 'public' loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from public.%I x', t) into list;
+    everything := everything || jsonb_build_object(t, list);
+  end loop;
+  select coalesce(jsonb_agg(to_jsonb(x)), '[]') into list from app.passwords x;
+  insert into app.backups (data) values (everything || jsonb_build_object('passwords', list));
+  delete from app.backups where id not in (select id from app.backups order by id desc limit 14);
+exception when others then raise warning 'backup: %', sqlerrm; -- signing in must always work
+end $$;
 create function app.open_session(who uuid, token text, mail text, address text) returns text language sql security definer set search_path = public as $$
   delete from app.attempts where email = lower(mail) and ip = address;
   delete from app.sessions where expires_at < now();
   insert into app.sessions (token_hash, profile_id) values (token, who);
   update profiles set last_login = now() where id = who;
+  select app.backup();
   select 'true' $$;
 create function app.close_session(token text) returns text language sql security definer as $$ delete from app.sessions where token_hash = token; select 'true' $$;
 -- The very first account. Works only while the system is empty.
