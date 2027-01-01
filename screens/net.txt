@@ -1,0 +1,4 @@
+off at first start: connect: Network is unreachable 
+on: 1 packets transmitted, 0 received, 100% packet loss, time 0ms  
+off again: connect: Network is unreachable 
+on again: 1 packets transmitted, 0 received, 100% packet loss, time 0ms  
