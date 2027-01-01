@@ -3,9 +3,10 @@ mkdir -p screens
 shot() { adb exec-out screencap -p > "screens/$1.png"; }
 ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui.xml > "screens/$1.xml"; }
 start() { adb shell am start -W -n app.bigdream.sms/.MainActivity; }
+adb shell settings put global hide_error_dialogs 1
 adb install test.apk
 adb shell cmd connectivity airplane-mode enable; sleep 5
-start; sleep 8; shot 1-first-start-no-internet; ui 1
+start; sleep 12; shot 1-first-start-no-internet; ui 1
 adb shell cmd connectivity airplane-mode disable; sleep 12
 adb shell am force-stop app.bigdream.sms
 start; sleep 25; shot 2-login; ui 2

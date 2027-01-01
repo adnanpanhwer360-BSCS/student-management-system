@@ -3,6 +3,7 @@
 A website for a college department with three kinds of users: HOD, Teacher and Student.
 
 - **Website:** React and Vite, in `src/`
+- **Android app:** shows the same website, in `android/`
 - **Server:** one Neon Function, in `server/index.js` (`server/start.js` loads it)
 - **Database:** Neon Postgres, in `server/schema.sql`. Row level security decides what each person can see and change.
 
