@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BIG DREAM | Student Management System</title>
+    <script>
+      // Set the saved theme before the page is drawn. Dark is the default.
+      try {
+        if (localStorage.getItem('sms-theme') === 'light') document.documentElement.dataset.theme = 'light'
+      } catch { /* storage is blocked: stay dark */ }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

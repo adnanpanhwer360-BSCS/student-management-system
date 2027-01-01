@@ -1,0 +1,113 @@
+/* Shared look for the redesigned pages (same style as the attendance pages) */
+.ui, .ui input, .ui select, .ui textarea, .ui button { font-family: 'Inter', system-ui, sans-serif; }
+.ui { color: #0F172A; }
+.ui a { text-decoration: none; }
+.ui-card { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(16,24,40,0.06); padding: 20px 22px; margin-bottom: 20px; }
+.ui-card.flush { padding: 0; overflow: hidden; }
+.ui-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 22px; border-bottom: 1px solid #E2E8F0; }
+.ui-head-title { font-size: 16px; font-weight: 700; margin: 0; color: #0F172A; }
+.ui-meta { font-size: 13px; color: #64748B; margin-top: 2px; }
+.ui-body { padding: 20px 22px; }
+.ui-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; margin-bottom: 20px; }
+.ui-row > .ui-card { margin-bottom: 0; }
+.ui-col-1 { flex: 1 1 320px; min-width: 0; }
+.ui-col-2 { flex: 2 1 480px; min-width: 0; }
+.ui-section-title { font-size: 13px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 10px; }
+
+/* Form fields */
+.ui-field { margin-bottom: 16px; }
+.ui-field label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; }
+.ui-field .form-control { border-radius: 8px; border: 1px solid #CBD5E1; font-size: 14px; color: #0F172A; box-shadow: none; }
+.ui-field input.form-control, .ui-field select.form-control { height: 44px; }
+.ui-field .form-control:focus { border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+.ui-field .form-control:disabled { background: #F1F5F9; color: #475569; }
+.ui-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; background: #F8FAFC; border-top: 1px solid #E2E8F0; }
+
+/* Buttons */
+.ui-btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid transparent; }
+.ui-btn-primary { background: #2563EB; color: #fff !important; }
+.ui-btn-primary:hover { background: #1D4ED8; }
+.ui-btn-light { height: 40px; padding: 0 14px; font-size: 13px; background: #fff; color: #334155 !important; border-color: #CBD5E1; font-weight: 600; }
+.ui-btn-light:hover { background: #F8FAFC; }
+
+/* Tables */
+.ui-table { width: 100%; border-collapse: collapse; }
+.ui-table th { text-align: left; font-size: 12px; letter-spacing: .04em; color: #64748B; text-transform: uppercase; padding: 10px 12px; background: #F8FAFC; border-bottom: 1px solid #E8EBF1; white-space: nowrap; }
+.ui-table td { padding: 13px 12px; border-bottom: 1px solid #EEF0F4; font-size: 14px; vertical-align: top; color: #0F172A; }
+.ui-table tr:last-child td { border-bottom: none; }
+.ui-table th:first-child, .ui-table td:first-child { padding-left: 22px; }
+.ui-table th:last-child, .ui-table td:last-child { padding-right: 22px; }
+.ui-table tbody tr:hover td { background: #F8FAFC; }
+.ui-muted { color: #64748B !important; }
+.ui-strong { font-weight: 600; }
+.ui-nowrap { white-space: nowrap; }
+.ui-green { color: #15803D !important; font-weight: 600; }
+.ui-amber { color: #B45309 !important; font-weight: 600; }
+
+/* Badges */
+.ui-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ui-pill.green { background: #DCFCE7; color: #166534; }
+.ui-pill.red { background: #FEE2E2; color: #991B1B; }
+.ui-pill.amber { background: #FEF3C7; color: #92400E; }
+.ui-pill.blue { background: #DBEAFE; color: #1E40AF; }
+.ui-pill.grey { background: #E2E8F0; color: #334155; }
+
+/* Stat cards */
+.ui-stats { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; }
+.ui-stat { flex: 1 1 180px; background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(16,24,40,0.06); padding: 16px 18px; display: flex; gap: 14px; align-items: center; color: #0F172A !important; }
+a.ui-stat:hover { box-shadow: 0 4px 14px rgba(16,24,40,0.10); }
+.ui-stat-icon { width: 44px; height: 44px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+.ui-stat-icon.blue { background: #DBEAFE; color: #1D4ED8; }
+.ui-stat-icon.green { background: #DCFCE7; color: #15803D; }
+.ui-stat-icon.red { background: #FEE2E2; color: #B91C1C; }
+.ui-stat-icon.amber { background: #FEF3C7; color: #B45309; }
+.ui-stat-icon.indigo { background: #EEF2FF; color: #4338CA; }
+.ui-stat-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.ui-stat-label { font-size: 12px; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: .03em; }
+.ui-stat-value { font-size: 24px; font-weight: 800; line-height: 1.2; }
+
+/* Home */
+.ui-welcome { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; }
+.ui-person { display: flex; align-items: center; gap: 16px; }
+.ui-avatar { width: 56px; height: 56px; flex: none; border-radius: 50%; background: #DBEAFE; color: #1E40AF; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; }
+.ui-avatar.big { width: 88px; height: 88px; font-size: 30px; }
+.ui-big-name { font-size: 20px; font-weight: 800; }
+.ui-ring { width: 150px; height: 150px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.ui-ring-inner { width: 100px; height: 100px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ui-legend { display: flex; flex-direction: column; gap: 10px; font-size: 14px; font-weight: 600; }
+.ui-legend span { display: flex; align-items: center; gap: 8px; }
+.ui-dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.ui-subject { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+.ui-subject:last-child { margin-bottom: 0; }
+.ui-subject-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.ui-split { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #EEF0F4; }
+
+/* Feedback chat */
+.ui-chat { display: flex; flex-direction: column; gap: 8px; padding: 16px 22px; border-top: 1px solid #EEF0F4; }
+.ui-chat:first-of-type { border-top: none; }
+.ui-bubble-me { align-self: flex-end; max-width: 75%; background: #2563EB; color: #fff; padding: 10px 14px; border-radius: 14px 14px 4px 14px; font-size: 14px; white-space: pre-line; word-wrap: break-word; }
+.ui-bubble-them { align-self: flex-start; max-width: 75%; display: flex; flex-direction: column; gap: 4px; }
+.ui-bubble-them .who { font-size: 11px; font-weight: 700; color: #64748B; }
+.ui-bubble-them .msg { background: #F1F5F9; color: #0F172A; padding: 10px 14px; border-radius: 14px 14px 14px 4px; font-size: 14px; white-space: pre-line; word-wrap: break-word; }
+
+/* Announcements */
+.ui-ann { display: flex; gap: 14px; padding: 18px 22px; border-top: 1px solid #EEF0F4; }
+.ui-ann.is-new { background: #F5F9FF; }
+.ui-ann-icon { width: 40px; height: 40px; flex: none; border-radius: 10px; background: #F1F5F9; color: #64748B; display: flex; align-items: center; justify-content: center; }
+.ui-ann.is-new .ui-ann-icon { background: #DBEAFE; color: #1D4ED8; }
+.ui-ann-title { font-size: 16px; font-weight: 700; margin: 0; }
+.ui-ann-date { font-size: 12px; color: #64748B; margin-top: 2px; }
+.ui-ann-text { margin-top: 10px; font-size: 14px; line-height: 1.6; color: #334155; }
+
+/* Profile */
+.ui-profile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 28px 22px; }
+.ui-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+
+.ui-empty { padding: 36px 22px; text-align: center; color: #64748B; font-size: 14px; }
+.ui-empty i { font-size: 32px; opacity: .5; display: block; margin-bottom: 10px; }
+
+@media print {
+    .main-sidebar, .main-header, .content-header, .main-footer, .ui-btn, .ui-foot { display: none !important; }
+    .content-wrapper { margin-left: 0 !important; }
+    .ui-card, .ui-stat { box-shadow: none !important; border: 1px solid #E2E8F0; }
+}
