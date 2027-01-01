@@ -343,4 +343,6 @@ export async function logout() {
     if (empty) await forgetCopies(id)
   } catch { /* no internet: the copy stays, so this person can sign in again */ }
 }
+// The server sleeps when nobody uses it. The login page wakes it, so signing in is quick.
+export const wakeUp = () => { ask('logout', { token: 'wake' }).catch(() => {}) }
 export const firstAdmin = (person, password) => ask('setup', { person, password })

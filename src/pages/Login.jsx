@@ -1,7 +1,8 @@
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth.jsx'
 import { HOME, ROLE_NAMES } from '../lib/menus.js'
+import { wakeUp } from '../lib/server.js'
 import './Login.css'
 
 const ROLES = ['hod', 'teacher', 'student']
@@ -19,6 +20,8 @@ export default function Login() {
   const [caps, setCaps] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => { if (!user) wakeUp() }, [user])
 
   if (user) return <Navigate to={HOME[user.role]} replace />
 
