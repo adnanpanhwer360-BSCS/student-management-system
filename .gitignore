@@ -29,4 +29,5 @@ dist-ssr
 !.env.example
 *.sqlite3
 SMS_REFERENCE*
+backups
 screenshots
