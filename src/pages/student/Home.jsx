@@ -60,7 +60,7 @@ export default function StudentHome() {
             <div className="ui-body" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 24 }}>
               <div
                 className="ui-ring" role="img" aria-label={`${present} present, ${absent} absent`}
-                style={{ background: present + absent ? `conic-gradient(#16A34A 0% ${share}%, #DC2626 ${share}% 100%)` : '#EEF0F4' }}
+                style={{ background: present + absent ? `conic-gradient(#16A34A 0% ${share}%, #DC2626 ${share}% 100%)` : 'var(--ring, #EEF0F4)' }}
               >
                 <div className="ui-ring-inner">
                   <span style={{ fontSize: 22, fontWeight: 800 }}>{share}%</span>

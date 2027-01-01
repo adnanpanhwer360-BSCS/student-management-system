@@ -79,7 +79,7 @@ export default function HodHome() {
                 {data.leaves.map((l) => (
                   <tr key={l.id}>
                     <td>{l.name}</td>
-                    <td>{l.start}{l.end && ` to ${showDate(l.end)}`}</td>
+                    <td>{showDate(l.start_date)}{l.end_date && ` to ${showDate(l.end_date)}`}</td>
                     <td>{shorten(l.reason, 30)}</td>
                     <td><span className="hd-pill" style={STATUS[l.status][1]}>{STATUS[l.status][0]}</span></td>
                   </tr>

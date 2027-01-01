@@ -97,7 +97,7 @@ export default function TeacherHome() {
                         <td>{x.absent}</td>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <div style={{ flex: 1, height: 8, background: '#EEF0F4', borderRadius: 4, overflow: 'hidden' }}>
+                            <div style={{ flex: 1, height: 8, background: 'var(--ring, #EEF0F4)', borderRadius: 4, overflow: 'hidden' }}>
                               <div style={{ height: '100%', width: `${p}%`, background: tone(p) }} />
                             </div>
                             <span style={{ width: 40, fontSize: 13, fontWeight: 700, color: tone(p) }}>{p}%</span>

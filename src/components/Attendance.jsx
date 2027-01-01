@@ -14,7 +14,7 @@ export function Bar({ value, color = level(value).color }) {
 
 export function Ring({ value, color }) {
   return (
-    <div className="att-ring" role="img" aria-label={`Overall attendance ${value} percent`} style={{ background: `conic-gradient(${color} 0% ${value}%, #EEF0F4 ${value}% 100%)` }}>
+    <div className="att-ring" role="img" aria-label={`Overall attendance ${value} percent`} style={{ background: `conic-gradient(${color} 0% ${value}%, var(--ring, #EEF0F4) ${value}% 100%)` }}>
       <div className="att-ring-inner">
         <div style={{ fontSize: 24, fontWeight: 800, color }}>{value}%</div>
         <div style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>Overall</div>

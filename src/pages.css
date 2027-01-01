@@ -92,7 +92,7 @@ html[data-theme="dark"] .sf-pill { background:#1E3A8A; color:#BFDBFE; }
 html[data-theme="dark"] .sf-ghost { background:#334155; color:#F1F5F9 !important; }
 html[data-theme="dark"] .sf-err { color:#FCA5A5; }
 .cf-two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-.pg-hod-att, .pg-hod-att * { font-family: 'Inter', system-ui, sans-serif; }
+.pg-hod-att, .pg-hod-att :not(i) { font-family: 'Inter', system-ui, sans-serif; }
 .pg-hod-att .att-card { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(16,24,40,0.06); padding: 20px 22px; margin-bottom: 20px; }
 .pg-hod-att .att-card.bordered { border-left: 4px solid #2563eb; padding: 0; overflow: hidden; }
 .pg-hod-att .att-card.bordered .att-card-head { padding: 18px 22px; border-bottom: 1px solid #eef0f4; }

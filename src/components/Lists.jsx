@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { initials } from '../lib/format.js'
 
@@ -55,7 +56,8 @@ export function useSort(rows, columns) {
 }
 
 export function Modal({ id, title, onClose, footer, children }) {
-  return (
+  // placed straight in the page body, so it always covers the whole screen
+  return createPortal(
     <div className="modal" id={id} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
       <div className="modal-content">
         <div className="modal-header">
@@ -65,6 +67,7 @@ export function Modal({ id, title, onClose, footer, children }) {
         <div className="modal-body">{children}</div>
         <div className="modal-footer">{footer}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

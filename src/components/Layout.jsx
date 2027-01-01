@@ -1,5 +1,6 @@
 import { Fragment, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { BottomBar, Tiles, usePhone, usePhoneTables } from './Phone.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { getCounts } from '../lib/data.js'
 import { clearRefused, state } from '../lib/server.js'
@@ -41,7 +42,7 @@ function Drop({ icon, label, count, wide, children }) {
   )
 }
 
-function ThemeButton() {
+function useTheme() {
   const [dark, setDark] = useState(document.documentElement.dataset.theme !== 'light')
   function change() {
     const next = dark ? 'light' : 'dark'
@@ -51,6 +52,10 @@ function ThemeButton() {
     } catch { /* the choice lasts until refresh */ }
     setDark(!dark)
   }
+  return [dark, change]
+}
+
+function ThemeButton({ dark, change }) {
   const label = dark ? 'Switch to light mode' : 'Switch to dark mode'
   return (
     <button type="button" className="tool" onClick={change} aria-label={label} title={label}>
@@ -88,6 +93,10 @@ export default function Layout() {
   const { role } = user
   const { pathname } = useLocation()
   const [counts, setCounts] = useState({})
+  const phone = usePhone()
+  const main = useRef(null)
+  usePhoneTables(main, phone)
+  const [dark, changeTheme] = useTheme()
   // null = normal for this screen size (open on a computer, closed on a phone)
   const [menu, setMenu] = useState(null)
   const isPhone = () => window.matchMedia('(max-width: 991px)').matches
@@ -155,9 +164,15 @@ export default function Layout() {
       <div className="desk">
         <InternetNote />
         <header className={`main-header ${role === 'hod' ? '' : 'tall'}`}>
-          <button type="button" className="tool" onClick={toggle} aria-label="Open or close the menu"><i className="fas fa-bars" /></button>
-          <h4>{TITLES[role]}</h4>
-          <ThemeButton />
+          {phone ? (
+            <Link className="ph-brand" to={HOME[role]}><span className="hd-logo"><i className="fas fa-graduation-cap" /></span><span>BIG DREAM<small>{ROLE_NAMES[role]}</small></span></Link>
+          ) : (
+            <>
+              <button type="button" className="tool" onClick={toggle} aria-label="Open or close the menu"><i className="fas fa-bars" /></button>
+              <h4>{TITLES[role]}</h4>
+              <ThemeButton dark={dark} change={changeTheme} />
+            </>
+          )}
           {role === 'hod' && (
             <>
               <Drop icon="fas fa-comments" label="Feedback" count={(counts.studentFeedback ?? 0) + (counts.teacherFeedback ?? 0)}>
@@ -178,13 +193,17 @@ export default function Layout() {
           </Drop>
         </header>
 
-        <main className="content-wrapper"><Suspense fallback={null}><Outlet /></Suspense></main>
+        <main className="content-wrapper" ref={main}>
+          {phone && pathname === HOME[role] && <div className="ph-home"><Tiles role={role} counts={counts} /></div>}
+          <Suspense fallback={null}><Outlet /></Suspense>
+        </main>
 
         <footer className="main-footer">
           <span><strong>Copyright © {YEAR}, <Link to={HOME[role]}>Team Big Dream</Link>.</strong> All rights reserved.</span>
           <span className="version"><b>Version</b> 1.0</span>
         </footer>
       </div>
+      {phone && <BottomBar role={role} counts={counts} dark={dark} onTheme={changeTheme} onLogout={signOut} />}
     </div>
   )
 }

@@ -34,7 +34,7 @@ export default function Results() {
                     <td className="ui-strong">{mark(r.total)} <span className="ui-muted" style={{ fontWeight: 400 }}>/ {mark(r.max_total)}</span></td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div style={{ flex: 1, height: 8, background: '#EEF0F4', borderRadius: 4, overflow: 'hidden' }}>
+                        <div style={{ flex: 1, height: 8, background: 'var(--ring, #EEF0F4)', borderRadius: 4, overflow: 'hidden' }}>
                           <div style={{ height: '100%', width: `${Math.min(100, r.percent)}%`, background: r.passed ? '#2563EB' : '#DC2626' }} />
                         </div>
                         <span style={{ width: 38, fontSize: 13, fontWeight: 700 }}>{r.percent}%</span>

@@ -13,6 +13,7 @@ import './App.css'
 import './ui-pages.css'
 import './pages.css'
 import './parts.css'
+import './phone.css'
 import App from './App.jsx'
 import { AuthProvider } from './lib/auth.jsx'
 
