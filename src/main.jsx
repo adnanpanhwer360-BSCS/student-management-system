@@ -26,4 +26,7 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>,
 )
 
+// The phone app prints through Android
+if (window.AndroidApp) window.print = () => window.AndroidApp.print()
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js')

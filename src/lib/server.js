@@ -10,13 +10,15 @@ class Offline extends Problem { constructor() { super(NO_INTERNET) } }
 
 // ---------- the signed-in person of this browser tab ----------
 const KEY = 'sms-user'
+// The phone app stays signed in after it is closed. A browser tab forgets the person, like before.
+const place = window.AndroidApp ? localStorage : sessionStorage
 let me = null // { id, token, key }
-try { me = JSON.parse(sessionStorage.getItem(KEY)) } catch { /* sign in again */ }
+try { me = JSON.parse(place.getItem(KEY)) } catch { /* sign in again */ }
 function setMe(next) {
   me = next
   try {
-    if (next) sessionStorage.setItem(KEY, JSON.stringify(next))
-    else sessionStorage.removeItem(KEY)
+    if (next) place.setItem(KEY, JSON.stringify(next))
+    else place.removeItem(KEY)
   } catch { /* the user signs in again after a refresh */ }
 }
 export const remembered = () => me?.id ?? null
@@ -249,7 +251,7 @@ async function applyHere({ action, temp, table, row, id, patch, list, keys, from
   if (action === 'save') {
     for (const item of list) {
       const i = r.findIndex((x) => keys.every((k) => x[k] === item[k]))
-      r = i >= 0 ? r.with(i, { ...r[i], ...item }) : [...r, keys.length > 1 && !item.user_id ? { id: next({}), ...item } : item]
+      r = i >= 0 ? r.map((x, k) => (k === i ? { ...x, ...item } : x)) : [...r, keys.length > 1 && !item.user_id ? { id: next({}), ...item } : item]
     }
   }
   const changed = { h: '', rows: r }

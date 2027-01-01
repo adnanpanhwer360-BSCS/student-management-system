@@ -31,3 +31,10 @@ dist-ssr
 SMS_REFERENCE*
 backups
 screenshots
+
+# Android
+android/.gradle
+android/**/build
+*.jks
+*.keystore
+*.apk

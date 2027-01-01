@@ -24,7 +24,7 @@ export function AuthProvider({ children }) {
     getProfile(remembered()).catch(() => null).then((found) => { apply(found ?? null); setReady(true) })
   }, [ready, apply])
 
-  // The sign-in ended (after 7 days, or the password was changed)
+  // The sign-in ended (not used for 30 days, or the password was changed)
   useEffect(() => {
     const end = () => { clearLoaded(); apply(null) }
     window.addEventListener('sms-signed-out', end)

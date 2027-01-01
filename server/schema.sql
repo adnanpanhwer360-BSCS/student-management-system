@@ -184,7 +184,7 @@ create table app.passwords (profile_id uuid primary key references profiles on d
 create table app.sessions (
   token_hash text primary key,
   profile_id uuid not null references profiles on delete cascade,
-  expires_at timestamptz not null default now() + interval '7 days'
+  expires_at timestamptz not null default now() + interval '30 days'
 );
 create index on app.sessions (profile_id);
 create table app.attempts (email text not null, ip text not null, at timestamptz not null default now());
@@ -347,6 +347,8 @@ declare who uuid; begin
   select profile_id into who from app.sessions where token_hash = token and expires_at > now();
   if who is null then raise exception 'signed out' using errcode = '28000'; end if;
   perform set_config('app.uid', who::text, true);
+  -- a person who uses the site stays signed in
+  update app.sessions set expires_at = now() + interval '30 days' where token_hash = token and expires_at < now() + interval '29 days';
   return who::text;
 end $$;
 
