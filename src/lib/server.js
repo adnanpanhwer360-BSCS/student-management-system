@@ -21,10 +21,29 @@ function setMe(next) {
 }
 export const remembered = () => me?.id ?? null
 
+// After a sign in without internet, the server still has to check the password. This happens by itself
+// when the internet is back. Kept only in memory, until the page is closed.
+let again = null
+let checking = null
+function signInAgain() {
+  if (checking) return checking
+  if (!again) return false
+  const { id, login: who } = again
+  again = null
+  checking = ask('login', who).then((found) => {
+    if (found?.id !== id || me?.id !== id) return false
+    setMe({ ...me, token: found.token })
+    return true
+  }).catch((e) => { again = { id, login: who }; throw e }).finally(() => { checking = null })
+  return checking
+}
+
 // ---------- asking the server ----------
-async function ask(action, body = {}, file = null) {
+// limit: how long to wait for an answer. When the internet is already known to be off, it gives up sooner.
+async function ask(action, body = {}, file = null, limit = file ? 120000 : state.offline ? 8000 : 25000) {
   if (navigator.onLine === false) throw new Offline()
-  const text = JSON.stringify({ do: action, token: me?.token, ...body })
+  const token = me?.token
+  const text = JSON.stringify({ do: action, token, ...body })
   let data = text
   if (file) {
     data = new FormData()
@@ -33,11 +52,12 @@ async function ask(action, body = {}, file = null) {
   }
   let res, answer
   try {
-    res = await fetch(SERVER, { method: 'POST', body: data, signal: AbortSignal.timeout(file ? 120000 : 25000) })
+    res = await fetch(SERVER, { method: 'POST', body: data, signal: AbortSignal.timeout(limit) })
     answer = await res.json()
   } catch { throw new Offline() }
   if (res.ok) return answer.data
   if (res.status === 401 && me) {
+    if (me.token !== token || await signInAgain()) return ask(action, body, file, limit)
     setMe(null)
     window.dispatchEvent(new Event('sms-signed-out'))
   }
@@ -80,10 +100,6 @@ async function load(name, empty) {
   } catch { return empty }
 }
 const keepCopy = async (name, value) => { const { id, key } = me; await raw.set(`${id}:${name}`, await lock(key, value)) }
-async function forgetCopies(id) {
-  const s = await store('readwrite')
-  for (const k of await wait(s.getAllKeys())) if (k.startsWith(`${id}:`) || (k.startsWith('login:') && (await wait(s.get(k))).id === id)) s.delete(k)
-}
 
 // ---------- reading ----------
 let tables = new Map() // table -> { h: fingerprint, rows, at }
@@ -311,7 +327,7 @@ export async function login(email, password, role) {
   const making = keyFrom(password, salt)
   clear()
   try {
-    const found = await ask('login', { email, password, role })
+    const found = await ask('login', { email, password, role }, null, old ? 10000 : 25000)
     if (!found) return null
     const key = await making
     setMe({ ...found, key })
@@ -325,23 +341,21 @@ export async function login(email, password, role) {
     const found = await unlock(key, old).catch(() => null)
     if (!found) return null
     setMe({ ...found, key })
+    again = { id: found.id, login: { email, password, role } }
     setOffline(true)
   }
   waitingList().then(tell)
   return me.id
 }
 export async function logout() {
-  const { id, token } = me ?? {}
-  const empty = !(await waitingList()).length
+  const { token } = me ?? {}
+  again = null
   setMe(null)
   clear()
   state.refused = []
   tell()
-  try {
-    await ask('logout', { token })
-    // Nothing of this person stays on the computer, unless a change still has to be sent
-    if (empty) await forgetCopies(id)
-  } catch { /* no internet: the copy stays, so this person can sign in again */ }
+  // The copy stays on this computer, locked with the password, so this person can also sign in without internet
+  await ask('logout', { token }).catch(() => {})
 }
 // The server sleeps when nobody uses it. The login page wakes it, so signing in is quick.
 export const wakeUp = () => { ask('logout', { token: 'wake' }).catch(() => {}) }
