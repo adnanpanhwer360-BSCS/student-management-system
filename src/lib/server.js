@@ -162,7 +162,7 @@ export async function rows(table) {
 // Everything this person can see, fetched quietly after sign in, so every page also opens without internet
 const PEOPLE = ['profiles', 'students', 'courses', 'session_years', 'subjects', 'attendance', 'attendance_reports', 'student_leaves', 'student_results', 'result_rules', 'messages', 'announcements']
 const ALL = {
-  hod: [...PEOPLE, 'teachers', 'student_fees', 'student_feedback', 'teacher_feedback'],
+  hod: [...PEOPLE, 'teachers', 'semester_changes', 'student_fees', 'student_feedback', 'teacher_feedback'],
   teacher: [...PEOPLE, 'teachers', 'teacher_feedback', 'announcement_reads'],
   student: [...PEOPLE, 'student_fees', 'student_feedback', 'announcement_reads'],
 }
@@ -327,6 +327,8 @@ export const addAccount = async ({ password, photo, role, ...person }, details) 
 export const editAccount = async (id, { password, photo, removePhoto, ...person }, details) => account('editAccount', { id, person, password, details, removePhoto }, await smaller(photo))
 export const removeAccount = (id) => account('removeAccount', { id })
 export const promote = (body) => account('promote', body, null, 'Students can be promoted')
+export const undoPromotion = (promotion) => account('undoPromotion', { promotion }, null, 'A promotion can be undone')
+export const addFees = (list) => account('save', { op: crypto.randomUUID(), table: 'student_fees', list }, null, 'Fees can be added for many students')
 
 // ---------- sign in ----------
 // `email` is the username or the email, with exact capital and small letters.

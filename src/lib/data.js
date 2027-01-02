@@ -1,8 +1,8 @@
 // Every page reads and saves through this file. server.js talks to the database.
 import { showLong, showShort } from './format.js'
 import {
-  GRADUATED, allSemesters, bySemester, check, checkAttachment, checkPhoto, classesNeeded, cleanRules, evaluate, inClass, isDate, level,
-  marker, nextSemester, percent, readSemester, round, rulesOf, semesterNo, tally, validMarks,
+  GRADUATED, LEFT, allSemesters, bySemester, check, checkAttachment, checkPhoto, classesNeeded, cleanRules, evaluate, gpa, gradePoints, inClass, isDate, level,
+  marker, nextSemester, percent, readSemester, round, rulesOf, semesterNo, tally, today, validMarks,
 } from './rules.js'
 import * as server from './server.js'
 
@@ -175,11 +175,12 @@ export async function getSubjectForm(id) {
 }
 export async function saveSubject(id, v) {
   const d = await getSubjectForm(id)
-  const row = { name: clean(v.name), course_id: Number(v.course_id), teacher_id: v.teacher_id }
+  const row = { name: clean(v.name), course_id: Number(v.course_id), teacher_id: v.teacher_id, credit_hours: Number(v.credit_hours) }
   check(row.name, 'Subject name is required.')
   check(row.name.length <= 255, 'Subject name is too long.')
   check(d.courses.some((c) => c.id === row.course_id), 'Please select a valid course.')
   check(d.teachers.some((t) => t.id === row.teacher_id), 'Please select a valid teacher.')
+  check(Number.isInteger(row.credit_hours) && row.credit_hours >= 1 && row.credit_hours <= 6, 'Credit hours must be 1 to 6.')
   row.semester = readSemester(v, d.semesters, true)
   check(!(await getSubjects()).some((s) => s.id !== id && s.name.toLowerCase() === row.name.toLowerCase() && s.course_id === row.course_id && s.semester === row.semester), 'This subject already exists for the same course and semester.')
   return id ? change('update', 'subjects', id, row) : change('insert', 'subjects', row)
@@ -218,7 +219,7 @@ export async function saveTeacher(id, v) {
 
 export async function getStudents() {
   const d = await get(...STUDENT_TABLES, 'subjects', 'student_fees')
-  return { students: joinStudents(d), courses: d.courses, semesters: [...allSemesters(d.students, d.subjects, d.student_fees), GRADUATED] }
+  return { students: joinStudents(d), courses: d.courses, semesters: [...allSemesters(d.students, d.subjects, d.student_fees), GRADUATED, LEFT] }
 }
 export async function getStudentForm(id) {
   const d = await getStudents()
@@ -238,9 +239,29 @@ export const deleteAccount = (id) => change('removeAccount', id)
 
 // ---------- Promote Students ----------
 export async function getPromote() {
-  const d = await get(...STUDENT_TABLES)
-  return { students: joinStudents(d).sort(byName).filter((s) => s.course_id && nextSemester(s.semester)), courses: d.courses, sessions: await getSessions() }
+  const d = await get(...STUDENT_TABLES, 'subjects', 'student_results', 'result_rules', 'semester_changes')
+  const everyone = joinStudents(d).sort(byName)
+  const people = index(everyone), results = resultsBy(d)
+  // What one student did in the subjects of the semester
+  const progress = (s) => {
+    const mine = results.get(s.id) ?? []
+    const subjects = d.subjects.filter((b) => inClass(s, b))
+    return { subjects: subjects.length, failed: mine.filter((r) => !r.passed && subjects.some((b) => b.id === r.subject_id)).map((r) => r.subject), missing: subjects.filter((b) => !mine.some((r) => r.subject_id === b.id)).map((b) => b.name) }
+  }
+  // The newest promotions. Only students who are still in the new semester can go back.
+  const actions = new Map()
+  for (const c of d.semester_changes) {
+    const s = people.get(c.student_id)
+    if (!c.promotion || s?.semester !== c.to_semester) continue
+    if (!actions.has(c.promotion)) actions.set(c.promotion, { id: c.promotion, at: c.changed_at, from: c.from_semester, to: c.to_semester, course: s.course, session: s.session, names: [] })
+    actions.get(c.promotion).names.push(s.name)
+  }
+  return {
+    students: everyone.filter((s) => s.course_id && nextSemester(s.semester)).map((s) => ({ ...s, ...progress(s) })), courses: d.courses, sessions: await getSessions(),
+    actions: [...actions.values()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 5),
+  }
 }
+export const undoPromotion = (id) => change('undoPromotion', id)
 export const promoteStudents = ({ course, session, semester }, ids) => change('promote', { course, session, semester, students: ids })
 
 export async function getMyProfile() {
@@ -295,6 +316,19 @@ export async function saveFee(id, studentId, v) {
   check(!d.student_fees.some((f) => f.id !== id && f.student_id === studentId && f.fee_type === row.fee_type && f.semester.toLowerCase() === row.semester.toLowerCase()),
     id ? `Another fee of this type already exists for ${row.semester}.` : `This fee already exists for ${row.semester}. Edit it from the fee history.`)
   return id ? change('update', 'student_fees', id, row) : change('insert', 'student_fees', row)
+}
+// The same fee for many students. A student who already has it is not listed for saving.
+export async function getBulkFee() {
+  const d = await get(...STUDENT_TABLES, 'student_fees')
+  return { students: joinStudents(d).sort(byName).filter((s) => s.course_id && semesterNo(s.semester) > 0 && semesterNo(s.semester) < 1000), fees: d.student_fees, courses: d.courses, sessions: await getSessions() }
+}
+export async function saveBulkFee({ semester, fee_type, total_fee, due_date }, ids) {
+  const total = /^\s*\d+(\.\d+)?\s*$/.test(String(total_fee)) ? Number(total_fee) : NaN
+  check(Number.isFinite(total) && total > 0, 'Please enter the total fee.')
+  check(total < 1e8, 'The fee amount is too large.')
+  check(!due_date || isDate(due_date), 'Please enter valid dates.')
+  check(ids.length, 'Please select at least one student.')
+  return change('addFees', ids.map((student_id) => ({ student_id, semester, fee_type, total_fee: total, paid_fee: 0, due_date: due_date || null })))
 }
 export const deleteFee = (id) => change('remove', 'student_fees', id)
 
@@ -427,7 +461,8 @@ async function getClass(subjectId, sessionId) {
   return { d, subject, everyone, students, held, withMarks, ...marker(d.attendance_reports, d.student_leaves) }
 }
 // A student who left the class is counted only up to the last day with a saved mark
-const counted = (student, subject, cells) => (inClass(student, subject) ? cells : cells.slice(0, cells.findLastIndex((m) => m === 'P' || m === 'A') + 1))
+const upToLastMark = (list, markOf) => list.slice(0, list.findLastIndex((x) => 'PA'.includes(markOf(x))) + 1)
+const counted = (student, subject, cells) => (inClass(student, subject) ? cells : upToLastMark(cells, (m) => m))
 
 export const getHeldDates = async (subjectId, sessionId) => (await getClass(subjectId, sessionId)).held.map((a) => a.date)
 
@@ -441,8 +476,15 @@ export async function getClassDay(subjectId, sessionId, date) {
   return { taken: !!taken, students: list.map((s) => ({ id: s.id, no: s.user_no, name: s.name, mark: c.mark(at, s.id) })) }
 }
 
+export const FUTURE = 'Attendance cannot be taken for a future date.'
+export async function deleteClassDay(subjectId, sessionId, date) {
+  const day = (await getClass(subjectId, sessionId)).held.find((a) => a.date === date)
+  check(me.role === 'teacher' && day, 'This attendance no longer exists.')
+  return change('remove', 'attendance', day.id)
+}
 export async function saveClassDay(subjectId, sessionId, date, marks) {
   check(isDate(date), 'Please pick a date first.')
+  check(date <= today(), FUTURE)
   const c = await getClass(subjectId, sessionId)
   check(me.role === 'teacher', 'Only the teacher of this subject can save attendance.')
   check(c.students.length || c.held.some((a) => a.date === date), 'This session has no students in the semester of this subject.')
@@ -479,10 +521,16 @@ async function subjectReports(student, subjects) {
   const d = await get('attendance', 'attendance_reports', 'student_leaves', 'profiles')
   const { mark } = marker(d.attendance_reports.filter((r) => r.student_id === student.id), d.student_leaves.filter((l) => l.student_id === student.id))
   const people = index(d.profiles)
+  const marked = new Set(d.attendance_reports.filter((r) => r.student_id === student.id).map((r) => r.attendance_id))
   const rows = subjects.map((s) => {
-    const held = d.attendance.filter((a) => a.subject_id === s.id && a.session_id === student.session_id)
-      .sort((a, b) => (a.date < b.date ? -1 : 1)).map((a) => ({ date: a.date, short: showShort(a.date), mark: mark(a, student.id) }))
-    const days = held.slice(0, counted(student, s, held.map((x) => x.mark)).length)
+    // The class of today, and also old classes of a student who changed semester, course or session
+    const own = d.attendance.filter((a) => a.subject_id === s.id)
+    const sessions = new Set(own.filter((a) => marked.has(a.id)).map((a) => a.session_id))
+    if (inClass(student, s)) sessions.add(student.session_id)
+    const days = [...sessions].flatMap((session) => {
+      const held = own.filter((a) => a.session_id === session).sort((a, b) => (a.date < b.date ? -1 : 1)).map((a) => ({ date: a.date, short: showShort(a.date), mark: mark(a, student.id) }))
+      return session === student.session_id ? held.slice(0, counted(student, s, held.map((x) => x.mark)).length) : upToLastMark(held, (x) => x.mark)
+    }).sort((a, b) => (a.date < b.date ? -1 : 1))
     const n = tally(days.map((x) => x.mark))
     return { id: s.id, name: s.name, semester: s.semester, teacher: full(people.get(s.teacher_id)), days, ...n, need: classesNeeded(n), level: level(n.percent) }
   }).filter((r) => r.held || inClass(student, subjects.find((s) => s.id === r.id))).sort((a, b) => bySemester(b.semester, a.semester))
@@ -499,8 +547,7 @@ export async function getStudentReport(studentId, semester) {
   const d = await get(...STUDENT_TABLES, 'subjects')
   const student = joinStudents(d).find((s) => s.id === studentId)
   check(student, 'Student not found.')
-  check(student.course_id && student.session_id, 'This student has no course or session year set.')
-  const subjects = d.subjects.filter((s) => s.course_id === student.course_id && (me.role !== 'teacher' || s.teacher_id === me.id))
+  const subjects = d.subjects.filter((s) => me.role !== 'teacher' || s.teacher_id === me.id)
   const report = await subjectReports(student, subjects)
   check(report.subjects.length || me.role !== 'teacher', "You don't teach any subject in this student's semester.")
   if (!semester) return report
@@ -511,7 +558,7 @@ export async function getStudentReport(studentId, semester) {
 export async function getMyAttendance() {
   const student = await asStudent()
   const { subjects } = await get('subjects')
-  return subjectReports(student, student.course_id && student.session_id ? subjects.filter((s) => s.course_id === student.course_id) : [])
+  return subjectReports(student, subjects)
 }
 
 // ---------- results ----------
@@ -545,15 +592,31 @@ export async function saveRules(subjectId, rules) {
   await change('save', 'result_rules', [{ subject_id: subjectId, ...row }], ['subject_id'])
   return { ...row, saved: true }
 }
-export async function getMyResults() {
-  const student = await asStudent()
-  const d = await get('student_results', 'subjects', 'result_rules')
-  const subjects = index(d.subjects)
-  return d.student_results.filter((r) => r.student_id === student.id).map((r) => {
-    const rules = rulesOf(d.result_rules, r.subject_id)
-    const subject = subjects.get(r.subject_id)
-    return { ...r, subject: subject?.name ?? '', semester: subject?.semester ?? '', rules, ...evaluate(r.assignment_marks, r.exam_marks, rules) }
-  }).sort((a, b) => bySemester(b.semester, a.semester))
+// Every result with its grade: student -> list
+function resultsBy({ student_results, subjects, result_rules }) {
+  const known = index(subjects), all = new Map()
+  for (const r of student_results) {
+    const rules = rulesOf(result_rules, r.subject_id), subject = known.get(r.subject_id)
+    const done = evaluate(r.assignment_marks, r.exam_marks, rules)
+    if (!all.has(r.student_id)) all.set(r.student_id, [])
+    all.get(r.student_id).push({ ...r, subject: subject?.name ?? '', semester: subject?.semester ?? '', credit_hours: subject?.credit_hours ?? 3, rules, ...done, points: gradePoints(done) })
+  }
+  return all
+}
+// Results of one student, with the GPA of each semester and the CGPA of all
+export async function getMyResults(studentId) {
+  const d = await get(...STUDENT_TABLES, 'student_results', 'subjects', 'result_rules')
+  const student = joinStudents(d).find((s) => (studentId ? s.id === studentId : s.profile_id === me.id))
+  check(student, 'Student not found.')
+  const rows = (resultsBy(d).get(student.id) ?? []).sort((a, b) => bySemester(b.semester, a.semester))
+  const semesters = [...new Set(rows.map((r) => r.semester))].map((name) => {
+    const mine = rows.filter((r) => r.semester === name)
+    // With missing marks the GPA is not final
+    const courses = new Set(mine.map((r) => d.subjects.find((b) => b.id === r.subject_id)?.course_id))
+    const all = d.subjects.filter((b) => b.semester === name && courses.has(b.course_id)).length
+    return { name, gpa: gpa(mine), done: mine.length, all }
+  })
+  return { student, rows, semesters, cgpa: gpa(rows) }
 }
 
 // ---------- messages ----------

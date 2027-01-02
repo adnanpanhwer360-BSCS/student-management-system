@@ -21,6 +21,7 @@ export const MENUS = {
         { to: '/hod/subjects', label: 'Manage Subject', icon: 'fas fa-layer-group' },
         { to: '/hod/sessions', label: 'Manage Session', icon: 'fas fa-calendar' },
         { to: '/hod/attendance', label: 'View Attendance', icon: 'fas fa-calendar-check' },
+        { to: '/hod/results', label: 'View Results', icon: 'fas fa-tasks' },
       ],
     },
     {

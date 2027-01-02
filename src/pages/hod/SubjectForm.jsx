@@ -16,7 +16,7 @@ export default function SubjectForm() {
 
 function Form({ id, subject, courses, teachers, semesters, onSaved }) {
   const form = useForm({
-    name: subject?.name ?? '', semester: subject?.semester ?? '', semester_other: '',
+    name: subject?.name ?? '', semester: subject?.semester ?? '', semester_other: '', credit_hours: subject?.credit_hours ?? 3,
     course_id: subject?.course_id ?? courses[0]?.id ?? '', teacher_id: subject?.teacher_id ?? teachers[0]?.id ?? '',
   })
   const flash = useFlash()
@@ -54,6 +54,10 @@ function Form({ id, subject, courses, teachers, semesters, onSaved }) {
             <select className="cf-input" required {...form.bind('teacher_id')}>
               {teachers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
+          </div>
+          <div>
+            <label className="cf-label" htmlFor="credit_hours">Credit Hours</label>
+            <input type="number" className="cf-input" min={1} max={6} step={1} required {...form.bind('credit_hours')} />
           </div>
         </div>
         <div className="cf-actions">

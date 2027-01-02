@@ -15,7 +15,7 @@ const MESSAGES = {
   session_same: 'This session already exists.', session_order: 'The end date must be after the start date.',
   session_in_use: 'This session still has students, so it cannot be deleted. Move or delete those students first.',
   subjects_same: 'This subject already exists for the same course and semester.', attendance_same: 'Attendance for this day already exists.',
-  fee_same: 'This fee already exists for this semester. Edit it from the fee history.', fee_semester: 'Please select a semester.', fee_paid: 'Paid fee cannot be more than the total fee.',
+  fee_same: 'This fee already exists for this semester. Edit it from the fee history.', fee_semester: 'Please select a semester.', subject_credits: 'Credit hours must be 1 to 6.', fee_paid: 'Paid fee cannot be more than the total fee.',
   leave_order: 'Up To Date can not be before the Start Date.',
 }
 
@@ -153,6 +153,7 @@ const ACTIONS = {
   async promote({ course, session, semester, students }, { token }) {
     return JSON.parse(await as(token, 'select app.promote($1, $2, $3, $4)', course, session, semester, students))
   },
+  async undoPromotion({ promotion }, { token }) { return JSON.parse(await as(token, 'select app.undo_promotion($1)', promotion)) },
   async removeAccount({ id }, { token }) { await forget(JSON.parse(await as(token, 'select app.remove_account($1)', id))); return true },
 }
 const OPEN = ['login', 'setup']

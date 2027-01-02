@@ -22,12 +22,15 @@ export const OTHER = '__other__'
 const DEFAULT_SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Semester ${n}`)
 // After Semester 8. A graduated student is in no class, but keeps the login and all old records.
 export const GRADUATED = 'Graduated'
+// A student who left before the end. The account stays, because it has records.
+export const LEFT = 'Left'
+export const isEnded = (semester) => semester === GRADUATED || semester === LEFT
 export function nextSemester(semester) {
   const i = DEFAULT_SEMESTERS.indexOf(semester)
   return i < 0 ? null : DEFAULT_SEMESTERS[i + 1] ?? GRADUATED
 }
 // 'Semester 2' -> 2, used to put semesters in order
-export const semesterNo = (semester) => Number(/\d+/.exec(semester ?? '')?.[0] ?? (semester === GRADUATED ? 1000 : 0))
+export const semesterNo = (semester) => Number(/\d+/.exec(semester ?? '')?.[0] ?? (isEnded(semester) ? 1000 : 0))
 export const bySemester = (a, b) => semesterNo(a) - semesterNo(b) || a.localeCompare(b)
 
 // A student is in the class of a subject only with the same course and the same semester
@@ -35,7 +38,7 @@ export const inClass = (student, subject) => student.course_id === subject.cours
 
 // Semester 1 to 8, then the other semesters already saved on a student, subject or fee
 export function allSemesters(...lists) {
-  const known = new Set([...DEFAULT_SEMESTERS, GRADUATED].map((s) => s.toLowerCase()))
+  const known = new Set([...DEFAULT_SEMESTERS, GRADUATED, LEFT].map((s) => s.toLowerCase()))
   const extra = []
   for (const { semester } of lists.flat()) {
     if (semester && !known.has(semester.toLowerCase())) {
@@ -61,7 +64,7 @@ export function readSemester({ semester, semester_other }, semesters, required =
     check(Number(text) >= 1, 'The semester number must be 1 or more.')
     text = `Semester ${Number(text)}`
   }
-  check(text.toLowerCase() !== GRADUATED.toLowerCase(), 'Please select a valid semester.')
+  check(![GRADUATED, LEFT].some((s) => s.toLowerCase() === text.toLowerCase()), 'Please select a valid semester.')
   check(text.length <= 30, 'The semester name is too long (maximum 30 characters).')
   check(/^[\p{L}\p{N}_][\p{L}\p{N}_ .\-/()&]*$/u.test(text), 'The semester name can only have letters, numbers, spaces and - / . ( ) &')
   return semesters.find((s) => s.toLowerCase() === text.toLowerCase()) ?? text
@@ -148,6 +151,15 @@ export function evaluate(assignment, exam, rules) {
   const scale = byMin(rules.grade_scale)
   const grade = (scale.find((g) => p >= g.min) ?? scale.at(-1)).grade
   return { total, max_total, percent: p, grade, passed: value + 1e-9 >= rules.pass_percent }
+}
+
+// Grade points of the HEC semester system: [from this %, points]. A failed subject has 0.
+const POINTS = [[85, 4], [80, 3.66], [75, 3.33], [71, 3], [68, 2.66], [64, 2.33], [61, 2], [58, 1.66], [54, 1.3], [50, 1]]
+export const gradePoints = ({ percent: p, passed }) => (passed ? POINTS.find(([from]) => p >= from)?.[1] ?? 0 : 0)
+// Points x credit hours of every subject, divided by all credit hours
+export function gpa(results) {
+  const hours = results.reduce((n, r) => n + r.credit_hours, 0)
+  return hours ? (results.reduce((n, r) => n + r.points * r.credit_hours, 0) / hours).toFixed(2) : null
 }
 
 export const validMarks = (a, e, rules) => a >= 0 && e >= 0 && a <= rules.max_assignment && e <= rules.max_exam

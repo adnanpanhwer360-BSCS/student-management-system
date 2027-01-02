@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Bar, CELL, Ring, Seg, StudentPicker } from '../../components/Attendance.jsx'
 import ClassFields, { noStudents } from '../../components/ClassFields.jsx'
 import Page from '../../components/Page.jsx'
-import { fitClass, getClassChoices, getClassDay, getHeldDates, getMonth, getReportStudents, getStudentReport, saveClassDay } from '../../lib/data.js'
+import { deleteClassDay, fitClass, getClassChoices, getClassDay, getHeldDates, getMonth, getReportStudents, getStudentReport, saveClassDay } from '../../lib/data.js'
 import { plural, showDay, showMonth, showShort } from '../../lib/format.js'
 import { level, today } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
@@ -103,6 +103,22 @@ function Daily({ tabs, data }) {
     setBusy(false)
   }
 
+  async function remove() {
+    if (!window.confirm(`Delete the attendance of ${showDay(day.pick.date)} for ${subject.name}? The marks of all students on this day are deleted. This cannot be undone.`)) return
+    setBusy(true)
+    setMessage('')
+    try {
+      await deleteClassDay(day.pick.subject, day.pick.session, day.pick.date)
+      const text = `Attendance of ${showDay(day.pick.date)} was deleted.`
+      clear()
+      await readDates(day.pick.subject, day.pick.session)
+      setSaved(text)
+    } catch (e) {
+      setMessage(e.message)
+    }
+    setBusy(false)
+  }
+
   const inMonth = dates.filter((d) => d.startsWith((pick.date || today()).slice(0, 7)))
   const subject = subjects.find((s) => s.id === pick.subject)
   const count = (m) => day.students.filter((s) => markOf(s) === m).length
@@ -134,6 +150,7 @@ function Daily({ tabs, data }) {
             <div className="att-head-tools">
               {['P', 'A', 'L', '-'].filter((m) => m !== '-' || count('-') > 0).map((m) => <span key={m} className={`att-pill ${PILL[m][0]}`}>{PILL[m][1]} {count(m)}</span>)}
               {!draft && <button type="button" className="att-btn att-btn-primary att-btn-sm" onClick={() => { setDraft({}); setSaved('') }}>Edit Attendance</button>}
+              {!draft && <button type="button" className="att-btn att-btn-red att-btn-sm" disabled={busy} onClick={remove}><i className="fas fa-trash" /> Delete Day</button>}
               <Print />
             </div>
           </div>

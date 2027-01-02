@@ -2,7 +2,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Page from '../../components/Page.jsx'
 import { getFeeForm, saveFee } from '../../lib/data.js'
 import { SemesterField, flashNext, useFlash, useForm } from '../../lib/forms.jsx'
-import { FEE_TYPES, GRADUATED } from '../../lib/rules.js'
+import { FEE_TYPES, isEnded } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 export default function FeeForm() {
@@ -19,7 +19,7 @@ export default function FeeForm() {
 
 function Form({ fee, student, semesters }) {
   const form = useForm({
-    semester: fee ? fee.semester : student.semester === GRADUATED ? '' : student.semester, semester_other: '', fee_type: fee?.fee_type ?? 'Semester', due_date: fee?.due_date ?? '',
+    semester: fee ? fee.semester : isEnded(student.semester) ? '' : student.semester, semester_other: '', fee_type: fee?.fee_type ?? 'Semester', due_date: fee?.due_date ?? '',
     total_fee: fee?.total_fee ?? '', paid_fee: fee?.paid_fee ?? 0, paid_date: fee?.paid_date ?? '',
   })
   const flash = useFlash()

@@ -573,6 +573,10 @@ html[data-theme="dark"] .lv-chg { background:#334155; color:#F1F5F9; }
 .pg-take .att-empty { padding: 28px 22px; text-align: center; color: #64748B; font-size: 14px; }
 .pg-take .att-footer { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; padding: 14px 22px; background: #F8FAFC; border-top: 1px solid #E2E8F0; }
 #promoteModal .modal-footer { gap: 8px; }
+.pg-update .att-btn-red, .pg-promote .att-btn-red { background: #FEF2F2; color: #991B1B; border-color: #FCA5A5; }
+.pg-take .att-btn-light { background: #fff; color: #334155; border-color: #CBD5E1; display: inline-flex; align-items: center; }
+.pg-take .att-pill.red { background: #FEE2E2; color: #991B1B; }
+.pg-promote .att-list-tools .att-btn-red { height: 36px; }
 .pr-tick { width: 18px; height: 18px; margin: 0; vertical-align: middle; accent-color: #2563EB; cursor: pointer; }
 .pg-promote .pr-name { margin: 0; font-size: 14px; color: inherit; cursor: pointer; }
 .pg-take .att-footer-note { font-size: 13px; color: #475569; }

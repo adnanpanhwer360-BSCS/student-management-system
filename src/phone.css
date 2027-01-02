@@ -264,4 +264,6 @@
   .pg-promote .pr-name { font-size: 14.5px; }
   html[data-theme='dark'] .pg-promote .pr-name { color: var(--ct-text) !important; }
   .fee-table .btn-primary::after { content: 'Add Fee'; }
+  .pg-promote .pr-table :is(th, td):last-child { display: none; } .pg-promote .pr-table :is(th, td):nth-child(4) { text-align: right; padding-right: 14px !important; }
+  .ui table[data-slim] .ui-pill { white-space: nowrap; }
 }

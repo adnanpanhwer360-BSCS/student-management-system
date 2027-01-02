@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Seg } from '../../components/Attendance.jsx'
 import ClassFields, { noStudents } from '../../components/ClassFields.jsx'
 import Page from '../../components/Page.jsx'
-import { fitClass, getClassChoices, getClassDay, saveClassDay } from '../../lib/data.js'
+import { FUTURE, fitClass, getClassChoices, getClassDay, saveClassDay } from '../../lib/data.js'
 import { showDay } from '../../lib/format.js'
 import { today } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
@@ -32,6 +32,7 @@ function Take({ data }) {
     setSaved('')
     if (!next.session) { setList(null); setMessage(noStudents(subjects.find((s) => s.id === next.subject))); return }
     if (!next.date) { setMessage('Please pick a date first.'); return }
+    if (next.date > today()) { setList(null); setMessage(FUTURE); return }
     setMessage('')
     const mine = (turn.current += 1)
     setBusy('load')
@@ -88,7 +89,7 @@ function Take({ data }) {
             <ClassFields css={FIELDS} semesters={data.semesters} shown={shown} choose={choose} />
             <div className="col-lg-2 col-md-6 att-field form-group">
               <label htmlFor="date">Date</label>
-              <input type="date" id="date" className="form-control" value={pick.date} onChange={(e) => choose('date', e.target.value)} />
+              <input type="date" id="date" className="form-control" max={today()} value={pick.date} onChange={(e) => choose('date', e.target.value)} />
             </div>
             <div className="col-lg-2 col-md-6 att-field form-group" style={{ alignSelf: 'flex-end' }}>
               <button type="submit" className="att-btn att-btn-primary btn-block" disabled={busy === 'load'}>{busy === 'load' ? 'Loading...' : 'Load Students'}</button>

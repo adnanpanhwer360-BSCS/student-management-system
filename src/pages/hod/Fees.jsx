@@ -5,7 +5,7 @@ import Page from '../../components/Page.jsx'
 import { getFees } from '../../lib/data.js'
 import { useFlash } from '../../lib/forms.jsx'
 import { rs } from '../../lib/format.js'
-import { GRADUATED, feeStatus as statusOf, feeTypeName, semesterNo } from '../../lib/rules.js'
+import { feeStatus as statusOf, feeTypeName, isEnded, semesterNo } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 const NONE = []
@@ -30,7 +30,7 @@ export default function Fees() {
     const found = semester ? fees.filter((f) => f.semester === semester) : fees.slice(0, 1)
     if (found.length) return found.map((f) => ({ ...f, student }))
     if (semester && student.semester !== semester) return []
-    return [{ id: null, student, semester: student.semester === GRADUATED ? '' : student.semester, total_fee: 0, paid_fee: 0 }]
+    return [{ id: null, student, semester: isEnded(student.semester) ? '' : student.semester, total_fee: 0, paid_fee: 0 }]
   }), [all, semester, course])
   const [found, search, setSearch] = useSearch(filtered, text)
   const [shown, head] = useSort(found, COLUMNS)
@@ -42,6 +42,7 @@ export default function Fees() {
         <div className="card-header">
           <h3 className="card-title">Student Fee Details</h3>
           <div className="card-tools">
+            <Link className="btn btn-primary btn-sm" to="/hod/fees/many"><i className="fas fa-plus" /> Add Semester Fee</Link>
             <button type="button" className="btn btn-default btn-sm" onClick={() => window.print()}><i className="fas fa-print" /> Print</button>
             <select className="form-control form-control-sm" style={{ width: 140 }} aria-label="Semester" value={semester} onChange={(e) => setSemester(e.target.value)}>
               <option value="">All Semesters</option>

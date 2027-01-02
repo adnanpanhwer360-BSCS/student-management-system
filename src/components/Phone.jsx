@@ -91,7 +91,7 @@ export function usePhoneTables(box, phone) {
       for (const table of box.current.querySelectorAll('table:not(.att-reg)')) {
         const names = [...(table.tHead?.rows[0]?.cells ?? [])].map((c) => c.textContent.replace(/[▲▼↑↓]/g, '').trim())
         if (!names.length) continue
-        const cards = names.length > 4 || names.includes('Leave dates')
+        const cards = (names.length > 4 && !table.classList.contains('pr-table')) || names.includes('Leave dates')
         table.toggleAttribute('data-cards', cards)
         table.toggleAttribute('data-slim', !cards)
         ;[...table.tHead.rows[0].cells].forEach((cell, i) => {
