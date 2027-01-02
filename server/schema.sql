@@ -58,6 +58,16 @@ create table students (
 create index on students (course_id);
 create index on students (session_id);
 
+-- Every change of a student's semester (Promote Students, or Edit Student)
+create table semester_changes (
+  id integer generated always as identity primary key,
+  student_id integer not null references students on delete cascade,
+  from_semester text not null,
+  to_semester text not null,
+  changed_at timestamptz not null default now()
+);
+create index on semester_changes (student_id);
+
 create table subjects (
   id integer generated always as identity primary key,
   name text not null check (length(name) between 1 and 255),
@@ -138,18 +148,18 @@ create index on student_results (subject_id);
 create table student_fees (
   id integer generated always as identity primary key,
   student_id integer not null references students on delete cascade,
-  fee_period date not null,
-  fee_month date generated always as (fee_period - (extract(day from fee_period)::integer - 1)) stored,
-  fee_type text not null check (fee_type in ('Monthly', 'Exam', 'Admission', 'Annual', 'Transport', 'Other')),
-  semester text not null default '' check (length(semester) <= 30),
+  fee_period date not null default app.today(), -- from the time of monthly fees; now only the day when the fee was added
+  fee_type text not null check (fee_type in ('Semester', 'Exam', 'Admission', 'Annual', 'Transport', 'Other')),
+  semester text not null constraint fee_semester check (length(semester) between 1 and 30),
   total_fee numeric(10, 2) not null default 0 check (total_fee >= 0),
   paid_fee numeric(10, 2) not null default 0 check (paid_fee >= 0),
   due_date date,
   paid_date date,
   updated_at timestamptz not null default now(),
-  constraint fee_paid check (paid_fee <= total_fee),
-  constraint fee_same unique (student_id, fee_month, fee_type)
+  constraint fee_paid check (paid_fee <= total_fee)
 );
+-- One fee of each type for one student in one semester
+create unique index fee_same on student_fees (student_id, lower(semester), fee_type);
 
 create table announcements (
   id integer generated always as identity primary key,
@@ -203,15 +213,29 @@ create function app.student_id() returns integer language sql stable security de
   $$ select id from students where profile_id = app.uid() $$;
 create function app.my_subjects() returns setof integer language sql stable security definer set search_path = public as
   $$ select id from subjects where teacher_id = app.uid() $$;
--- A teacher's students: in a course they teach, or already marked in one of their subjects
+-- A teacher's students: in the course and semester of one of their subjects, or already marked in one of their subjects
 create function app.my_students() returns setof integer language sql stable security definer set search_path = public as $$
-  select s.id from students s where s.course_id in (select course_id from subjects where teacher_id = app.uid())
+  select s.id from students s where (s.course_id, s.semester) in (select course_id, semester from subjects where teacher_id = app.uid() and semester <> '')
   union select r.student_id from attendance_reports r join attendance a on a.id = r.attendance_id join subjects b on b.id = a.subject_id where b.teacher_id = app.uid()
   union select r.student_id from student_results r join subjects b on b.id = r.subject_id where b.teacher_id = app.uid()
 $$;
 create function app.my_days() returns setof integer language sql stable security definer set search_path = public as $$
   select a.id from attendance a join subjects b on b.id = a.subject_id where b.teacher_id = app.uid()
   union select a.id from attendance a join students s on s.session_id = a.session_id join subjects b on b.id = a.subject_id and b.course_id = s.course_id where s.profile_id = app.uid()
+$$;
+
+-- Is this student in the class of this subject: same course and same semester?
+-- With a date it is also true when the student was in that semester on that date and moved up in the last 30 days,
+-- because a phone without internet can send its saved attendance a little later.
+create function app.in_class(kid integer, subject integer, day date) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from students s join subjects b on b.course_id = s.course_id
+    where s.id = kid and b.id = subject and b.semester <> '' and (s.semester = b.semester or b.semester = (
+      select c.from_semester from semester_changes c
+      where c.student_id = s.id and (c.changed_at at time zone 'Asia/Karachi')::date >= day and c.changed_at > now() - interval '30 days' order by c.id limit 1)))
+$$;
+create function app.next_semester(semester text) returns text language sql immutable as $$
+  select case when semester ~ '^Semester [1-7]$' then 'Semester ' || (right(semester, 1)::integer + 1) when semester = 'Semester 8' then 'Graduated' end
 $$;
 
 -- ---------- row level security ----------
@@ -253,6 +277,7 @@ do $$ declare t text; begin
     execute format('create policy hod on %I for all to sms_user using ((select app.role()) = ''hod'') with check ((select app.role()) = ''hod'')', t);
   end loop;
 end $$;
+create policy read on semester_changes for select to sms_user using ((select app.role()) = 'hod');
 create policy hod on student_fees for all to sms_user using ((select app.role()) = 'hod') with check ((select app.role()) = 'hod');
 create policy own on student_fees for select to sms_user using (student_id = (select app.student_id()));
 
@@ -303,7 +328,12 @@ create function app.check_subject() returns trigger language plpgsql security de
 end $$;
 create trigger check_subject before insert or update on subjects for each row execute function app.check_subject();
 
-create function app.touch() returns trigger language plpgsql as $$ begin new.updated_at := now(); return new; end $$;
+create function app.touch() returns trigger language plpgsql as $$ begin
+  new.updated_at := now();
+  -- a page that was opened before the change from monthly to semester fees still says Monthly
+  if new.fee_type = 'Monthly' then new.fee_type := 'Semester'; end if;
+  return new;
+end $$;
 create trigger touch before insert or update on student_fees for each row execute function app.touch();
 
 create function app.check_leave() returns trigger language plpgsql as $$ begin
@@ -314,11 +344,27 @@ create function app.check_leave() returns trigger language plpgsql as $$ begin
 end $$;
 create trigger check_leave before update on student_leaves for each row execute function app.check_leave();
 
+create function app.note_semester() returns trigger language plpgsql security definer set search_path = public as $$ begin
+  if new.semester <> old.semester then insert into semester_changes (student_id, from_semester, to_semester) values (new.id, old.semester, new.semester); end if;
+  return new;
+end $$;
+create trigger note_semester after update on students for each row execute function app.note_semester();
+
+-- Attendance only for a session that has students in the course and semester of the subject
+create function app.check_day() returns trigger language plpgsql security definer set search_path = public as $$ begin
+  if not exists (select 1 from students where session_id = new.session_id and app.in_class(id, new.subject_id, new.date)) then
+    perform app.problem('This session has no students in the semester of this subject.');
+  end if;
+  return new;
+end $$;
+create trigger check_day before insert on attendance for each row execute function app.check_day();
+
+-- A mark that is already saved can still be corrected after the student moved to the next semester
 create function app.check_report() returns trigger language plpgsql security definer set search_path = public as $$
 declare day attendance; begin
   if exists (select 1 from attendance_reports where attendance_id = new.attendance_id and student_id = new.student_id) then return new; end if;
   select * into day from attendance where id = new.attendance_id;
-  if not exists (select 1 from students s join subjects b on b.course_id = s.course_id where s.id = new.student_id and b.id = day.subject_id and s.session_id = day.session_id) then
+  if not app.in_class(new.student_id, day.subject_id, day.date) or not exists (select 1 from students where id = new.student_id and session_id = day.session_id) then
     perform app.problem('This student is not in this class.');
   end if;
   if exists (select 1 from student_leaves where student_id = new.student_id and status = 1 and day.date between start_date and coalesce(end_date, start_date)) then
@@ -332,7 +378,7 @@ create function app.check_marks() returns trigger language plpgsql security defi
 declare a double precision; e double precision; begin
   select max_assignment, max_exam into a, e from result_rules where subject_id = new.subject_id;
   if new.assignment_marks > coalesce(a, 100) or new.exam_marks > coalesce(e, 100) then perform app.problem('The marks are more than the maximum.'); end if;
-  if not exists (select 1 from students s join subjects b on b.course_id = s.course_id where s.id = new.student_id and b.id = new.subject_id) then
+  if not exists (select 1 from student_results where student_id = new.student_id and subject_id = new.subject_id) and not app.in_class(new.student_id, new.subject_id, null) then
     perform app.problem('This student is not in this class.');
   end if;
   return new;
@@ -426,7 +472,7 @@ $$;
 
 -- ---------- accounts ----------
 create function app.add_account(p jsonb, hash text, details jsonb) returns text language plpgsql security definer set search_path = public as $$
-declare who uuid; kid integer; begin
+declare who uuid; begin
   if app.role() is distinct from 'hod' then perform app.problem('Only the HOD can add accounts.'); end if;
   if coalesce(p->>'role', '') not in ('teacher', 'student') then perform app.problem('Please select a valid role.'); end if;
   insert into profiles (role, username, email, first_name, last_name, photo_path)
@@ -436,8 +482,7 @@ declare who uuid; kid integer; begin
     insert into teachers values (who, coalesce(details->>'address', ''));
   else
     insert into students (profile_id, gender, address, course_id, session_id, semester)
-      values (who, details->>'gender', coalesce(details->>'address', ''), (details->>'course_id')::integer, (details->>'session_id')::integer, coalesce(details->>'semester', '')) returning id into kid;
-    insert into student_fees (student_id, fee_period, fee_type) values (kid, date_trunc('month', app.today())::date, 'Monthly');
+      values (who, details->>'gender', coalesce(details->>'address', ''), (details->>'course_id')::integer, (details->>'session_id')::integer, coalesce(details->>'semester', ''));
   end if;
   return to_json(who)::text;
 end $$;
@@ -480,13 +525,28 @@ declare files json; begin
   return coalesce(files, '[]')::text;
 end $$;
 
+-- Promote Students: moves the chosen students to the next semester, all of them or none.
+-- Attendance, marks and fees are not touched, so they stay under the old semester.
+create function app.promote(course integer, session integer, old_semester text, kids integer[]) returns text language plpgsql security definer set search_path = public as $$
+declare next text := app.next_semester(old_semester); n integer; begin
+  if app.role() is distinct from 'hod' then perform app.problem('Only the HOD can promote students.'); end if;
+  if next is null then perform app.problem('Students of this semester cannot be promoted.'); end if;
+  if coalesce(cardinality(kids), 0) = 0 then perform app.problem('Please select at least one student.'); end if;
+  update students set semester = next where id = any(kids) and course_id = course and session_id = session and semester = old_semester;
+  get diagnostics n = row_count;
+  if n <> (select count(distinct k) from unnest(kids) k) then perform app.problem('The student list has changed. Nothing was moved. Please check the list and try again.'); end if;
+  return json_build_object('moved', n, 'semester', next)::text;
+end $$;
+
 -- Used by the server before somebody is signed in. The site role cannot run these.
+-- The username or email must match exactly, with capital and small letters.
 create function app.find_login(mail text, address text) returns text language plpgsql security definer set search_path = public as $$
 declare n integer; near integer; begin
   delete from app.attempts where at < now() - interval '15 minutes';
   select count(*), count(*) filter (where ip = address) into n, near from app.attempts where email = lower(mail);
   if near >= 10 or n >= 50 then perform app.problem('Too many wrong tries. Please wait 15 minutes and try again.'); end if;
-  return (select json_build_object('id', p.id, 'role', p.role, 'hash', w.hash)::text from profiles p join app.passwords w on w.profile_id = p.id where lower(p.email) = lower(mail));
+  return (select json_build_object('id', p.id, 'role', p.role, 'hash', w.hash, 'username', p.username, 'email', p.email)::text
+    from profiles p join app.passwords w on w.profile_id = p.id where mail in (p.email, p.username) order by p.email = mail desc limit 1);
 end $$;
 create function app.failed_login(mail text, address text) returns text language sql security definer as $$ insert into app.attempts values (lower(mail), address); select 'true' $$;
 -- ---------- automatic backup ----------
@@ -525,7 +585,7 @@ end $$;
 
 revoke execute on all functions in schema app from public;
 grant execute on function app.today(), app.uid(), app.problem(text), app.role(), app.student_id(), app.my_subjects(), app.my_students(), app.my_days(),
-  app.keep_role(), app.check_subject(), app.check_leave(), app.check_report(), app.check_marks(), app.touch(),
+  app.keep_role(), app.check_subject(), app.check_leave(), app.check_report(), app.check_marks(), app.touch(), app.note_semester(), app.check_day(), app.in_class(integer, integer, date), app.next_semester(text),
   app.people(), app.read(jsonb, integer), app.write(text, jsonb, integer, text[]), app.erase(text, integer), app.seen(uuid),
   app.done_before(uuid), app.mark_done(uuid, text), app.apply(uuid, text, jsonb, integer, text[]),
-  app.add_account(jsonb, text, jsonb), app.edit_account(uuid, jsonb, text, jsonb, text), app.remove_account(uuid) to sms_user;
+  app.add_account(jsonb, text, jsonb), app.edit_account(uuid, jsonb, text, jsonb, text), app.remove_account(uuid), app.promote(integer, integer, text, integer[]) to sms_user;

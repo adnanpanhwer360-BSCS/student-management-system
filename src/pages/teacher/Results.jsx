@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
+import ClassFields, { noStudents } from '../../components/ClassFields.jsx'
 import Page from '../../components/Page.jsx'
-import { getClassChoices, getResults, saveResults, saveRules } from '../../lib/data.js'
+import { fitClass, getClassChoices, getResults, saveResults, saveRules } from '../../lib/data.js'
 import { mark, plural } from '../../lib/format.js'
 import { DEFAULT_RULES, byMin, evaluate, percent, validMarks } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
@@ -24,19 +25,23 @@ const Grade = ({ g }) => <span className="rs-grade" style={{ background: g.bg, c
 
 export default function Results() {
   const load = useLoad('class-choices', getClassChoices)
-  return <Page title="Results" load={load}>{() => <Main {...load.data} />}</Page>
+  return <Page title="Results" load={load}>{() => <Main choices={load.data} />}</Page>
 }
 
-function Main({ subjects, sessions }) {
+function Main({ choices }) {
+  const { subjects, sessions } = choices
   const [tab, setTab] = useState('enter')
-  const [pick, setPick] = useState({ subject: subjects[0]?.id, session: sessions[0]?.id })
+  const [chosen, setPick] = useState({ semester: '' })
+  // Marks are entered only for the class of today. Old results can also be viewed.
+  const shown = fitClass(choices, chosen, tab !== 'enter')
+  const { pick } = shown
   const [data, setData] = useState(null)
   const [draft, setDraft] = useState({})
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const choose = (key, value) => { setPick({ ...pick, [key]: value }); setData(null); setDraft({}); setMessage(''); setSaved('') }
+  const choose = (key, value) => { setPick(fitClass(choices, { ...pick, [key]: value }, tab !== 'enter').pick); setData(null); setDraft({}); setMessage(''); setSaved('') }
   // Runs one action at a time and shows its problem
   async function run(action) {
     setBusy(true)
@@ -53,6 +58,7 @@ function Main({ subjects, sessions }) {
   }
   const open = (e) => {
     e.preventDefault()
+    if (!pick.session && tab !== 'rules') { setData(null); setSaved(''); setMessage(noStudents(shown.subject)); return }
     run(async () => { setData(await getResults(pick.subject, pick.session)); setDraft({}) })
   }
   // Saves marks and copies the saved ones into the page
@@ -63,24 +69,25 @@ function Main({ subjects, sessions }) {
     setDraft((d) => Object.fromEntries(Object.entries(d).filter(([id]) => !done.has(Number(id)))))
     return result
   })
+  function openTab(id) {
+    const next = fitClass(choices, pick, id !== 'enter').pick
+    if (next.subject !== pick.subject || next.session !== pick.session) { setData(null); setDraft({}) }
+    setPick(next)
+    setTab(id)
+    setSaved('')
+    setMessage('')
+  }
   const shared = { data, run, store, busy, setMessage, setSaved }
 
   return (
     <div className="ui">
       <div className="ui-card rs-card-filters">
         <div className="rs-tabs" role="tablist">
-          {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`rs-tab ${tab === id ? 'active' : ''}`} onClick={() => { setTab(id); setSaved(''); setMessage('') }}>{label}</button>)}
+          {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`rs-tab ${tab === id ? 'active' : ''}`} onClick={() => openTab(id)}>{label}</button>)}
         </div>
         {subjects.length && sessions.length ? (
           <form className="rs-filters" onSubmit={open}>
-            <div className="ui-field rs-grow">
-              <label htmlFor="subject">Subject</label>
-              <select id="subject" className="form-control" value={pick.subject} onChange={(e) => choose('subject', Number(e.target.value))}>{subjects.map((s) => <option key={s.id} value={s.id}>{s.name}{s.semester && ` — ${s.semester}`}</option>)}</select>
-            </div>
-            <div className="ui-field rs-mid">
-              <label htmlFor="session">Session Year</label>
-              <select id="session" className="form-control" value={pick.session} onChange={(e) => choose('session', Number(e.target.value))}>{sessions.map((s) => <option key={s.id} value={s.id}>{s.long}</option>)}</select>
-            </div>
+            <ClassFields css={['ui-field rs-mid', 'ui-field rs-grow', 'ui-field rs-mid']} semesters={choices.semesters} shown={shown} choose={choose} />
             <button type="submit" className="ui-btn ui-btn-primary" disabled={busy}>{TABS.find(([id]) => id === tab)[2]}</button>
           </form>
         ) : <div className="ui-empty" style={{ padding: '8px 0' }}>{subjects.length ? 'No session year has been added yet.' : 'No subjects are assigned to you yet.'}</div>}
@@ -125,7 +132,8 @@ function Enter({ data, draft, setDraft, store, busy, setMessage, setSaved }) {
   const { rules } = data
   const [search, setSearch] = useState('')
   const [only, setOnly] = useState(false)
-  const rows = useMemo(() => data.students.map((s) => ({ s, ...rowState(s, draft[s.id], rules) })), [data.students, draft, rules])
+  const students = useMemo(() => data.students.filter((s) => s.now), [data.students])
+  const rows = useMemo(() => students.map((s) => ({ s, ...rowState(s, draft[s.id], rules) })), [students, draft, rules])
   const grades = gradesOf(rules)
   const wrong = rows.filter((r) => r.invalid).length
   const done = rows.filter((r) => r.saved).length
@@ -166,7 +174,7 @@ function Enter({ data, draft, setDraft, store, busy, setMessage, setSaved }) {
     <div className="ui-card flush">
       <div className="ui-head">
         <Title data={data}>
-          <div className="ui-meta">{data.students.length} students · {done} saved · {data.students.length - done} not saved</div>
+          <div className="ui-meta">{students.length} students · {done} saved · {students.length - done} not saved</div>
           <div className="rs-rules-line">{rulesText(rules)}</div>
         </Title>
         <div className="rs-tools"><input type="text" placeholder="Search name or ID" aria-label="Search student" autoComplete="off" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
@@ -195,7 +203,7 @@ function Enter({ data, draft, setDraft, store, busy, setMessage, setSaved }) {
           </tbody>
         </table>
       </div>
-      {shown.length === 0 && <div className="ui-empty">{data.students.length ? 'No student matches your search.' : "No students found for this subject's course and session year."}</div>}
+      {shown.length === 0 && <div className="ui-empty">{students.length ? 'No student matches your search.' : "No students found for this subject's course, semester and session year."}</div>}
       <div className="ui-foot"><button type="button" className="ui-btn ui-btn-primary" disabled={busy} onClick={saveAll}><i className="fas fa-save" /> {busy ? 'Saving...' : 'Save All'}</button></div>
     </div>
   )

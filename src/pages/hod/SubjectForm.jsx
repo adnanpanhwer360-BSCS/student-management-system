@@ -41,7 +41,7 @@ function Form({ id, subject, courses, teachers, semesters, onSaved }) {
           </div>
           <div>
             <label className="cf-label" htmlFor="semester">Semester</label>
-            <SemesterField form={form} options={semesters} css="cf-input" />
+            <SemesterField form={form} options={semesters} css="cf-input" required />
           </div>
           <div>
             <label className="cf-label" htmlFor="course_id">Course</label>

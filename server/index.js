@@ -15,7 +15,7 @@ const MESSAGES = {
   session_same: 'This session already exists.', session_order: 'The end date must be after the start date.',
   session_in_use: 'This session still has students, so it cannot be deleted. Move or delete those students first.',
   subjects_same: 'This subject already exists for the same course and semester.', attendance_same: 'Attendance for this day already exists.',
-  fee_same: 'This fee type already exists for this month. Edit it from the fee history.', fee_paid: 'Paid fee cannot be more than the total fee.',
+  fee_same: 'This fee already exists for this semester. Edit it from the fee history.', fee_semester: 'Please select a semester.', fee_paid: 'Paid fee cannot be more than the total fee.',
   leave_order: 'Up To Date can not be before the Start Date.',
 }
 
@@ -101,6 +101,7 @@ async function withFile(file, kind, save) {
 
 const person = (p = {}) => Object.fromEntries(['username', 'email', 'first_name', 'last_name'].filter((k) => k in p).map((k) => [k, text(p[k])]))
 const json = JSON.stringify
+const ROLES = { hod: 'HOD', teacher: 'Teacher', student: 'Student' }
 
 // ---------- what the site can ask for ----------
 const ACTIONS = {
@@ -108,10 +109,15 @@ const ACTIONS = {
     const mail = text(email).slice(0, 200)
     const found = JSON.parse(await sql(['select app.find_login($1, $2)', mail, ip]))
     const good = await matches(typeof password === 'string' ? password.slice(0, 200) : '', found?.hash)
-    if (!good || found.role !== role) { await sql(['select app.failed_login($1, $2)', mail, ip]); return null }
+    if (!good) {
+      await sql(['select app.failed_login($1, $2)', mail, ip])
+      throw new Problem('Login failed. Check your username or email, and your password. Capital and small letters must match exactly.')
+    }
+    // Told only to somebody who knows the right password
+    check(found.role === role, `This is a ${ROLES[found.role]} account. Please choose the ${ROLES[found.role]} tab and sign in again.`)
     const token = randomBytes(32).toString('base64url')
     await sql(['select app.open_session($1, $2, $3, $4)', found.id, hex(token), mail, ip])
-    return { id: found.id, token }
+    return { id: found.id, token, username: found.username, email: found.email }
   },
   async setup({ person: p, password }) { return !!(await sql(['select app.first_admin($1, $2)', json(person(p)), await newPassword(password)])) },
   async logout(_, { token }) { await sql(['select app.close_session($1)', hex(token)]); return true },
@@ -143,6 +149,9 @@ const ACTIONS = {
     const old = await withFile(file, 'photo', (key) => as(token, 'select app.edit_account($1, $2, $3, $4, $5)', id, json({ ...person(p), ...(key || removePhoto ? { photo_path: key ?? '' } : {}) }), hash, details ? json(details) : null, hex(token)))
     await forget(JSON.parse(old))
     return true
+  },
+  async promote({ course, session, semester, students }, { token }) {
+    return JSON.parse(await as(token, 'select app.promote($1, $2, $3, $4)', course, session, semester, students))
   },
   async removeAccount({ id }, { token }) { await forget(JSON.parse(await as(token, 'select app.remove_account($1)', id))); return true },
 }

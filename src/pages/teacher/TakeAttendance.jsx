@@ -1,21 +1,26 @@
 import { useRef, useState } from 'react'
 import { Seg } from '../../components/Attendance.jsx'
+import ClassFields, { noStudents } from '../../components/ClassFields.jsx'
 import Page from '../../components/Page.jsx'
-import { getClassChoices, getClassDay, saveClassDay } from '../../lib/data.js'
+import { fitClass, getClassChoices, getClassDay, saveClassDay } from '../../lib/data.js'
 import { showDay } from '../../lib/format.js'
 import { today } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 const short = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
+const FIELDS = ['col-lg-2 col-md-6 att-field form-group', 'col-lg-3 col-md-6 att-field form-group', 'col-lg-3 col-md-6 att-field form-group']
 const STATUS = { taken: ['amber', 'Already taken — saving will update it'], saved: ['green', 'Saved'], new: ['grey', 'Not taken yet for this date'] }
 
 export default function TakeAttendance() {
   const load = useLoad('class-choices', getClassChoices)
-  return <Page title="Take Attendance" load={load}>{() => <Take {...load.data} />}</Page>
+  return <Page title="Take Attendance" load={load}>{() => <Take data={load.data} />}</Page>
 }
 
-function Take({ subjects, sessions }) {
-  const [pick, setPick] = useState({ subject: subjects[0]?.id, session: sessions[0]?.id, date: today() })
+function Take({ data }) {
+  const { subjects, sessions } = data
+  const [chosen, setPick] = useState({ semester: '', date: today() })
+  const shown = fitClass(data, chosen)
+  const { pick } = shown
   const [list, setList] = useState(null) // { students, status, pick }
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState('')
@@ -25,6 +30,7 @@ function Take({ subjects, sessions }) {
 
   async function open(next) {
     setSaved('')
+    if (!next.session) { setList(null); setMessage(noStudents(subjects.find((s) => s.id === next.subject))); return }
     if (!next.date) { setMessage('Please pick a date first.'); return }
     setMessage('')
     const mine = (turn.current += 1)
@@ -40,11 +46,12 @@ function Take({ subjects, sessions }) {
     }
     if (mine === turn.current) setBusy('')
   }
-  // Another subject, session or date loads the list again when it is already open
+  // Another semester, subject, session or date loads the list again when it is already open
   function choose(key, value) {
-    const next = { ...pick, [key]: value }
+    const next = fitClass(data, { ...pick, [key]: value }).pick
     setPick(next)
     if (list) open(next)
+    else setMessage('')
   }
   function setMarks(test, value) {
     setSaved('')
@@ -67,7 +74,7 @@ function Take({ subjects, sessions }) {
   }
 
   const q = search.trim().toLowerCase()
-  const shown = list?.students.map((s, i) => ({ ...s, i })).filter((s) => !q || s.name.toLowerCase().includes(q) || String(s.no) === q)
+  const visible = list?.students.map((s, i) => ({ ...s, i })).filter((s) => !q || s.name.toLowerCase().includes(q) || String(s.no) === q)
   const subject = subjects.find((s) => s.id === list?.pick.subject)
   const session = sessions.find((s) => s.id === list?.pick.session)
 
@@ -78,18 +85,7 @@ function Take({ subjects, sessions }) {
           <div className="att-empty" style={{ padding: '8px 0' }}>{subjects.length ? 'No session year has been added yet.' : 'No subjects are assigned to you yet. Ask the HOD to assign a subject first.'}</div>
         ) : (
           <form className="row" onSubmit={(e) => { e.preventDefault(); open(pick) }}>
-            <div className="col-lg-5 col-md-6 att-field form-group">
-              <label htmlFor="subject">Subject</label>
-              <select id="subject" className="form-control" value={pick.subject} onChange={(e) => choose('subject', Number(e.target.value))}>
-                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}{s.semester && ` — ${s.semester}`}</option>)}
-              </select>
-            </div>
-            <div className="col-lg-3 col-md-6 att-field form-group">
-              <label htmlFor="session">Session Year</label>
-              <select id="session" className="form-control" value={pick.session} onChange={(e) => choose('session', Number(e.target.value))}>
-                {sessions.map((s) => <option key={s.id} value={s.id}>{s.long}</option>)}
-              </select>
-            </div>
+            <ClassFields css={FIELDS} semesters={data.semesters} shown={shown} choose={choose} />
             <div className="col-lg-2 col-md-6 att-field form-group">
               <label htmlFor="date">Date</label>
               <input type="date" id="date" className="form-control" value={pick.date} onChange={(e) => choose('date', e.target.value)} />
@@ -131,7 +127,7 @@ function Take({ subjects, sessions }) {
               <table className="att-table">
                 <thead><tr><th>#</th><th>Student</th><th>ID</th><th>Status</th></tr></thead>
                 <tbody>
-                  {shown.map((s) => (
+                  {visible.map((s) => (
                     <tr key={s.id} className={s.mark === 'L' ? 'is-leave' : s.mark === 'A' ? 'is-absent' : ''}>
                       <td className="att-num">{s.i + 1}</td>
                       <td><div className="att-student"><span className="att-avatar">{short(s.name)}</span><span>{s.name}</span></div></td>
@@ -145,7 +141,7 @@ function Take({ subjects, sessions }) {
                 </tbody>
               </table>
             </div>
-            {shown.length === 0 && <div className="att-empty">{list.students.length ? 'No student matches your search.' : "No students found for this subject's course and session year."}</div>}
+            {visible.length === 0 && <div className="att-empty">{list.students.length ? 'No student matches your search.' : "No students found for this subject's course, semester and session year."}</div>}
             <div className="att-footer"><button type="button" className="att-btn att-btn-primary" disabled={busy !== '' || list.students.length === 0} onClick={save}>{busy === 'save' ? 'Saving...' : 'Save Attendance'}</button></div>
           </div>
         </>

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Bar, CELL, Ring, Seg, StudentPicker } from '../../components/Attendance.jsx'
+import ClassFields, { noStudents } from '../../components/ClassFields.jsx'
 import Page from '../../components/Page.jsx'
-import { getClassChoices, getClassDay, getHeldDates, getMonth, getReportStudents, getStudentReport, saveClassDay } from '../../lib/data.js'
+import { fitClass, getClassChoices, getClassDay, getHeldDates, getMonth, getReportStudents, getStudentReport, saveClassDay } from '../../lib/data.js'
 import { plural, showDay, showMonth, showShort } from '../../lib/format.js'
 import { level, today } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 const TABS = [['daily', 'Daily View'], ['monthly', 'Monthly View'], ['report', 'Student Report']]
 const choices = async () => ({ ...(await getClassChoices()), students: await getReportStudents() })
+const FIELDS = ['col-lg-2 col-md-6 att-field form-group', 'col-lg-3 col-md-6 att-field form-group', 'col-lg-3 col-md-6 att-field form-group']
 const PILL = { P: ['green', 'Present'], A: ['red', 'Absent'], L: ['amber', 'On Leave'], '-': ['grey', 'Not marked'] }
 
 export default function Attendance() {
@@ -28,8 +30,8 @@ export default function Attendance() {
             {empty ? <div className="att-card att-filters">{tabs}<div className="alert alert-warning" style={{ marginBottom: 0 }}>{subjects.length ? 'No session year has been added yet.' : 'No subjects are assigned to you yet.'}</div></div> : (
               <>
                 {/* All tabs stay alive, so nothing is lost when switching */}
-                <div hidden={tab !== 'daily'}><Daily tabs={tabs} {...load.data} /></div>
-                <div hidden={tab !== 'monthly'}><Monthly tabs={tabs} {...load.data} /></div>
+                <div hidden={tab !== 'daily'}><Daily tabs={tabs} data={load.data} /></div>
+                <div hidden={tab !== 'monthly'}><Monthly tabs={tabs} data={load.data} /></div>
                 <div hidden={tab !== 'report'}><Report tabs={tabs} {...load.data} /></div>
               </>
             )}
@@ -40,29 +42,14 @@ export default function Attendance() {
   )
 }
 
-function ClassFields({ p, pick, choose, subjects, sessions }) {
-  return (
-    <>
-      <div className="col-lg-5 col-md-6 att-field form-group">
-        <label htmlFor={`${p}_subject`}>Subject</label>
-        <select id={`${p}_subject`} className="form-control" value={pick.subject} onChange={(e) => choose('subject', Number(e.target.value))}>
-          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}{s.semester && ` — ${s.semester}`}</option>)}
-        </select>
-      </div>
-      <div className="col-lg-3 col-md-6 att-field form-group">
-        <label htmlFor={`${p}_session`}>Session Year</label>
-        <select id={`${p}_session`} className="form-control" value={pick.session} onChange={(e) => choose('session', Number(e.target.value))}>
-          {sessions.map((s) => <option key={s.id} value={s.id}>{s.long}</option>)}
-        </select>
-      </div>
-    </>
-  )
-}
 const Print = () => <button type="button" className="att-btn att-btn-light att-btn-sm" onClick={() => window.print()}><i className="fas fa-print" /> Print</button>
 
 // ---------- Daily view and edit ----------
-function Daily({ tabs, subjects, sessions }) {
-  const [pick, setPick] = useState({ subject: subjects[0].id, session: sessions[0].id, date: today() })
+function Daily({ tabs, data }) {
+  const { subjects, sessions } = data
+  const [chosen, setPick] = useState({ semester: '', date: today() })
+  const shown = fitClass(data, chosen, true)
+  const { pick } = shown
   const [dates, setDates] = useState([])
   const [day, setDay] = useState(null) // { pick, students }
   const [draft, setDraft] = useState(null) // marks while editing
@@ -78,12 +65,13 @@ function Daily({ tabs, subjects, sessions }) {
   useEffect(() => { readDates(pick.subject, pick.session).catch(() => setDates([])) }, [pick.subject, pick.session, readDates])
 
   const clear = () => { setDay(null); setDraft(null); setMessage(''); setSaved('') }
-  const choose = (key, value) => { clear(); setPick((p) => ({ ...p, [key]: value })) }
+  const choose = (key, value) => { clear(); setPick(fitClass(data, { ...pick, [key]: value }, true).pick) }
 
   async function show(date) {
     const next = { ...pick, date }
     clear()
     setPick(next)
+    if (!next.session) { setMessage(noStudents(shown.subject)); return }
     if (!date) { setMessage('Please pick a date.'); return }
     setBusy(true)
     try {
@@ -124,7 +112,7 @@ function Daily({ tabs, subjects, sessions }) {
       <div className="att-card att-filters">
         {tabs}
         <form className="row" onSubmit={(e) => { e.preventDefault(); show(pick.date) }}>
-          <ClassFields p="d" {...{ pick, choose, subjects, sessions }} />
+          <ClassFields p="d_" css={FIELDS} semesters={data.semesters} shown={shown} choose={choose} />
           <div className="col-lg-2 col-md-6 att-field form-group"><label htmlFor="d_date">Date</label><input type="date" id="d_date" className="form-control" value={pick.date} onChange={(e) => choose('date', e.target.value)} /></div>
           <div className="col-lg-2 col-md-6 att-field form-group" style={{ alignSelf: 'flex-end' }}><button type="submit" className="att-btn att-btn-primary btn-block" disabled={busy}>Show</button></div>
         </form>
@@ -178,22 +166,26 @@ function Daily({ tabs, subjects, sessions }) {
 }
 
 // ---------- Monthly view ----------
-function Monthly({ tabs, subjects, sessions }) {
-  const [pick, setPick] = useState({ subject: subjects[0].id, session: sessions[0].id, month: today().slice(0, 7) })
+function Monthly({ tabs, data }) {
+  const { subjects, sessions } = data
+  const [chosen, setPick] = useState({ semester: '', month: today().slice(0, 7) })
+  const shown = fitClass(data, chosen, true)
+  const { pick } = shown
   const [result, setResult] = useState(null)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const choose = (key, value) => setPick((p) => ({ ...p, [key]: value }))
+  const choose = (key, value) => setPick(fitClass(data, { ...pick, [key]: value }, true).pick)
 
   async function view(e) {
     e.preventDefault()
     setResult(null)
     setMessage('')
+    if (!pick.session) { setMessage(noStudents(shown.subject)); return }
     if (!pick.month) { setMessage('Please pick a month.'); return }
     setBusy(true)
     try {
-      const data = await getMonth(pick.subject, pick.session, pick.month)
-      if (data.held) setResult({ ...data, pick })
+      const month = await getMonth(pick.subject, pick.session, pick.month)
+      if (month.held) setResult({ ...month, pick })
       else setMessage(`No classes were held for this subject in ${showMonth(pick.month)}.`)
     } catch (problem) {
       setMessage(problem.message)
@@ -207,7 +199,7 @@ function Monthly({ tabs, subjects, sessions }) {
       <div className="att-card att-filters">
         {tabs}
         <form className="row" onSubmit={view}>
-          <ClassFields p="m" {...{ pick, choose, subjects, sessions }} />
+          <ClassFields p="m_" css={FIELDS} semesters={data.semesters} shown={shown} choose={choose} />
           <div className="col-lg-2 col-md-6 att-field form-group"><label htmlFor="m_month">Month</label><input type="month" id="m_month" className="form-control" value={pick.month} onChange={(e) => choose('month', e.target.value)} /></div>
           <div className="col-lg-2 col-md-6 att-field form-group" style={{ alignSelf: 'flex-end' }}><button type="submit" className="att-btn att-btn-primary btn-block" disabled={busy}>{busy ? 'Loading...' : 'View'}</button></div>
         </form>
@@ -236,7 +228,7 @@ function Monthly({ tabs, subjects, sessions }) {
                   {result.students.map((s) => (
                     <tr key={s.id}><td className="att-name">{s.name}</td><td>{s.present}</td><td>{s.absent}</td><td>{s.leave}</td><td><Bar value={s.percent} /></td><td><span className={`att-pill ${level(s.percent).kind}`}>{level(s.percent).label}</span></td></tr>
                   ))}
-                  {result.students.length === 0 && <tr><td colSpan="6" className="att-muted">No students found for this subject&apos;s course and session year.</td></tr>}
+                  {result.students.length === 0 && <tr><td colSpan="6" className="att-muted">No students found for this subject&apos;s course, semester and session year.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -261,7 +253,8 @@ function Monthly({ tabs, subjects, sessions }) {
 const Cell = ({ m }) => <span className="att-cell" style={{ background: CELL[m][0], color: CELL[m][1] }}>{m}</span>
 
 // ---------- Student report ----------
-function Report({ tabs, students }) {
+function Report({ tabs, students, semesters }) {
+  const [semester, setSemester] = useState('')
   const [student, setStudent] = useState(null)
   const [data, setData] = useState(null)
   const [picked, setPicked] = useState(null)
@@ -275,7 +268,7 @@ function Report({ tabs, students }) {
     if (!student) { setMessage('Please pick a student from the list as you type.'); return }
     setBusy(true)
     try {
-      const report = await getStudentReport(student.id)
+      const report = await getStudentReport(student.id, semester)
       setData(report)
       setPicked((report.subjects.find((s) => s.percent < 75) ?? report.subjects[0]).id)
     } catch (problem) {
@@ -291,7 +284,11 @@ function Report({ tabs, students }) {
       <div className="att-card att-filters">
         {tabs}
         <form className="row" onSubmit={view}>
-          <div className="col-lg-10 col-md-9 att-field form-group"><StudentPicker students={students} onPick={setStudent} showNo placeholder="Type a name, username or ID" /></div>
+          <div className="col-lg-2 col-md-3 att-field form-group">
+            <label htmlFor="r_semester">Semester</label>
+            <select id="r_semester" className="form-control" value={semester} onChange={(e) => setSemester(e.target.value)}><option value="">All Semesters</option>{semesters.map((s) => <option key={s}>{s}</option>)}</select>
+          </div>
+          <div className="col-lg-8 col-md-6 att-field form-group"><StudentPicker students={students} onPick={setStudent} showNo placeholder="Type a name, username or ID" /></div>
           <div className="col-lg-2 col-md-3 att-field form-group" style={{ alignSelf: 'flex-end' }}><button type="submit" className="att-btn att-btn-primary btn-block" disabled={busy}>{busy ? 'Loading...' : 'View'}</button></div>
         </form>
         {message && <div className="alert alert-warning" role="alert" style={{ marginBottom: 0 }}>{message}</div>}

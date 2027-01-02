@@ -4,16 +4,18 @@ import { useSearch, useSort } from '../../components/Lists.jsx'
 import Page from '../../components/Page.jsx'
 import { getFees } from '../../lib/data.js'
 import { useFlash } from '../../lib/forms.jsx'
-import { rs, showMonthShort } from '../../lib/format.js'
-import { feeStatus, feeTypeName } from '../../lib/rules.js'
+import { rs } from '../../lib/format.js'
+import { GRADUATED, feeStatus as statusOf, feeTypeName, semesterNo } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 const NONE = []
+// A student without a fee still has a row, so a fee can be added
+const feeStatus = (f) => (f.id ? statusOf(f) : 'No Fee')
 const left = (f) => f.total_fee - f.paid_fee
-const text = (f) => [f.student.user_no, f.student.name, f.student.username, f.student.course, f.semester, feeTypeName(f.fee_type), showMonthShort(f.fee_period), rs(f.total_fee), rs(f.paid_fee), rs(left(f)), feeStatus(f)]
+const text = (f) => [f.student.user_no, f.student.name, f.student.username, f.student.course, f.semester, f.id ? feeTypeName(f.fee_type) : '', rs(f.total_fee), rs(f.paid_fee), rs(left(f)), feeStatus(f)]
 const COLUMNS = [
-  ['ID', (f) => f.student.user_no], ['Student', (f) => f.student.name], ['Course', (f) => f.student.course || '-'], ['Semester', (f) => f.semester || '-'],
-  ['Type', (f) => feeTypeName(f.fee_type)], ['Fee Period', (f) => f.fee_period], ['Total', (f) => f.total_fee], ['Paid', (f) => f.paid_fee],
+  ['ID', (f) => f.student.user_no], ['Student', (f) => f.student.name], ['Course', (f) => f.student.course || '-'], ['Semester', (f) => semesterNo(f.semester)],
+  ['Type', (f) => (f.id ? feeTypeName(f.fee_type) : '-')], ['Total', (f) => f.total_fee], ['Paid', (f) => f.paid_fee],
   ['Remaining', left], ['Status', feeStatus], ['Action', null],
 ]
 
@@ -22,8 +24,14 @@ export default function Fees() {
   const flash = useFlash()
   const [semester, setSemester] = useState('')
   const [course, setCourse] = useState('')
-  const all = load.data?.fees ?? NONE
-  const filtered = useMemo(() => all.filter((f) => (!semester || f.semester === semester) && (!course || f.student.course === course)), [all, semester, course])
+  const all = load.data?.students ?? NONE
+  // Without a filter: the newest fee of every student. With a semester: every fee of that semester.
+  const filtered = useMemo(() => all.filter(({ student }) => !course || student.course === course).flatMap(({ student, fees }) => {
+    const found = semester ? fees.filter((f) => f.semester === semester) : fees.slice(0, 1)
+    if (found.length) return found.map((f) => ({ ...f, student }))
+    if (semester && student.semester !== semester) return []
+    return [{ id: null, student, semester: student.semester === GRADUATED ? '' : student.semester, total_fee: 0, paid_fee: 0 }]
+  }), [all, semester, course])
   const [found, search, setSearch] = useSearch(filtered, text)
   const [shown, head] = useSort(found, COLUMNS)
 
@@ -54,24 +62,25 @@ export default function Fees() {
             <thead><tr>{head}</tr></thead>
             <tbody>
               {shown.map((f) => (
-                <tr key={f.id}>
+                <tr key={f.id ?? `s${f.student.id}`}>
                   <td>{f.student.user_no}</td>
                   <td><div className="fee-name">{f.student.name}</div><div className="fee-username">{f.student.username}</div></td>
                   <td>{f.student.course || '-'}</td>
                   <td>{f.semester ? <span className="class-badge">{f.semester}</span> : <span className="class-none">-</span>}</td>
-                  <td><span className="type-badge">{feeTypeName(f.fee_type)}</span></td>
-                  <td>{showMonthShort(f.fee_period)}</td>
-                  <td>{rs(f.total_fee)}</td>
-                  <td>{rs(f.paid_fee)}</td>
-                  <td><span className={left(f) > 0 ? 'fee-remaining' : 'fee-clear'}>{rs(left(f))}</span></td>
-                  <td><span className={`tag ${feeStatus(f).toLowerCase()}`}>{feeStatus(f)}</span></td>
+                  <td>{f.id ? <span className="type-badge">{feeTypeName(f.fee_type)}</span> : <span className="class-none">-</span>}</td>
+                  <td>{f.id ? rs(f.total_fee) : '-'}</td>
+                  <td>{f.id ? rs(f.paid_fee) : '-'}</td>
+                  <td>{f.id ? <span className={left(f) > 0 ? 'fee-remaining' : 'fee-clear'}>{rs(left(f))}</span> : '-'}</td>
+                  <td><span className={`tag ${f.id ? feeStatus(f).toLowerCase() : 'none'}`}>{feeStatus(f)}</span></td>
                   <td>
-                    <Link className="btn btn-success btn-sm" to={`/hod/fees/${f.id}`} title="Edit Fee" aria-label="Edit Fee"><i className="fas fa-edit" /></Link>{' '}
+                    {f.id
+                      ? <Link className="btn btn-success btn-sm" to={`/hod/fees/${f.id}`} title="Edit Fee" aria-label="Edit Fee"><i className="fas fa-edit" /></Link>
+                      : <Link className="btn btn-primary btn-sm" to={`/hod/fees/add/${f.student.id}`} title="Add Fee" aria-label="Add Fee"><i className="fas fa-plus" /></Link>}{' '}
                     <Link className="btn btn-info btn-sm" to={`/hod/fees/history/${f.student.id}`} title="Fee History" aria-label="Fee History"><i className="fas fa-history" /></Link>
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 && <tr><td colSpan="11" style={{ textAlign: 'center' }}>No Fee Records Found</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan="10" style={{ textAlign: 'center' }}>No Fee Records Found</td></tr>}
             </tbody>
           </table>
         </div>

@@ -42,7 +42,7 @@ function Form({ id, teacher, onSaved }) {
         <div className="sf-two">
           <div>
             <label className="sf-label" htmlFor="username">Username</label>
-            <input type="text" className="sf-in" placeholder="Username" maxLength={150} autoComplete="off" required {...form.bind('username')} />
+            <input type="text" className="sf-in" placeholder="Username" maxLength={150} autoComplete="off" autoCapitalize="none" spellCheck={false} required {...form.bind('username')} />
             {!id && <LiveCheck field="username" label="Username" value={form.values.username} />}
           </div>
           <div>

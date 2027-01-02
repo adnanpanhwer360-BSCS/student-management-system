@@ -256,4 +256,12 @@
   html:not([data-theme='dark']) :is(.st-un, .ls-sub, .an-chars, .an-date, .att-stat-label, .att-table th) { color: #5b6678 !important; }
   .hd table[data-cards] { margin-top: 12px; } .hd table[data-cards] tbody tr { background: var(--ct-head) !important; }
   .modal-title { margin: 0; font-size: 18px; font-weight: 700; } .modal-header { position: sticky; z-index: 1; top: 0; background: var(--ct-card); }
+
+  /* Promote Students */
+  .pg-promote .att-list-tools { display: flex; width: auto; }
+  .pg-promote table[data-slim] thead { display: table-header-group !important; }
+  .pg-promote .pr-tick { width: 22px; height: 22px; }
+  .pg-promote .pr-name { font-size: 14.5px; }
+  html[data-theme='dark'] .pg-promote .pr-name { color: var(--ct-text) !important; }
+  .fee-table .btn-primary::after { content: 'Add Fee'; }
 }

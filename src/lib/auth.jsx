@@ -8,7 +8,7 @@ const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
 
 // One message for every failure, so the page never tells which part was wrong
-export const LOGIN_ERROR = 'Invalid login. Check your email, password and the role you selected.'
+export const LOGIN_ERROR = 'Login failed. Check your username or email, and your password. Capital and small letters must match exactly.'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)

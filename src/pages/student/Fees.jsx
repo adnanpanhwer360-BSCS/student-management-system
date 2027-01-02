@@ -1,8 +1,8 @@
 import Page from '../../components/Page.jsx'
 import { Stat } from '../../components/Ui.jsx'
 import { getMyFees } from '../../lib/data.js'
-import { showDate, showMonth } from '../../lib/format.js'
-import { feeStatus } from '../../lib/rules.js'
+import { showDate } from '../../lib/format.js'
+import { feeStatus, feeTypeName } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 const TONE = { Paid: 'green', Partial: 'amber', Unpaid: 'red' }
@@ -28,12 +28,12 @@ export default function Fees() {
           </div>
           <div className="scroll-x">
             <table className="ui-table" style={{ minWidth: 900 }}>
-              <thead><tr><th>Fee Month</th><th>Semester</th><th>Due Date</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Paid Date</th><th>Status</th></tr></thead>
+              <thead><tr><th>Semester</th><th>Type</th><th>Due Date</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Paid Date</th><th>Status</th></tr></thead>
               <tbody>
                 {fees.map((f) => (
                   <tr key={f.id}>
-                    <td className="ui-strong ui-nowrap">{showMonth(f.fee_period)}</td>
-                    <td>{f.semester ? <span className="ui-pill blue">{f.semester}</span> : <span className="ui-muted">-</span>}</td>
+                    <td className="ui-strong ui-nowrap">{f.semester}</td>
+                    <td><span className="ui-pill blue">{feeTypeName(f.fee_type)}</span></td>
                     <td className="ui-muted ui-nowrap">{showDate(f.due_date, '-')}</td>
                     <td className="ui-nowrap">{rs(f.total_fee)}</td>
                     <td className="ui-green ui-nowrap">{rs(f.paid_fee)}</td>

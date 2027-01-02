@@ -23,12 +23,13 @@ export default function Results() {
           </div>
           <div className="scroll-x">
             <table className="ui-table" style={{ minWidth: 760 }}>
-              <thead><tr><th style={{ width: 40 }}>#</th><th>Subject</th><th>Assignment</th><th>Exam</th><th>Total</th><th style={{ width: 150 }}>Percentage</th><th>Grade</th><th>Status</th></tr></thead>
+              <thead><tr><th style={{ width: 40 }}>#</th><th>Subject</th><th>Semester</th><th>Assignment</th><th>Exam</th><th>Total</th><th style={{ width: 150 }}>Percentage</th><th>Grade</th><th>Status</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={r.id}>
                     <td className="ui-muted">{i + 1}</td>
                     <td className="ui-strong">{r.subject}</td>
+                    <td className="ui-nowrap">{r.semester || '-'}</td>
                     <td>{mark(r.assignment_marks)} <span className="ui-muted">/ {mark(r.rules.max_assignment)}</span></td>
                     <td>{mark(r.exam_marks)} <span className="ui-muted">/ {mark(r.rules.max_exam)}</span></td>
                     <td className="ui-strong">{mark(r.total)} <span className="ui-muted" style={{ fontWeight: 400 }}>/ {mark(r.max_total)}</span></td>
@@ -44,7 +45,7 @@ export default function Results() {
                     <td><span className={`ui-pill ${r.passed ? 'green' : 'red'}`}>{r.passed ? 'Pass' : 'Fail'}</span></td>
                   </tr>
                 ))}
-                {rows.length === 0 && <tr><td colSpan="8"><div className="ui-empty"><i className="fas fa-clipboard-list" />No results yet.</div></td></tr>}
+                {rows.length === 0 && <tr><td colSpan="9"><div className="ui-empty"><i className="fas fa-clipboard-list" />No results yet.</div></td></tr>}
               </tbody>
             </table>
           </div>

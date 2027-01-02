@@ -3,7 +3,7 @@ import Page from '../../components/Page.jsx'
 import { Avatar, Stat } from '../../components/Ui.jsx'
 import { useAuth } from '../../lib/auth.jsx'
 import { getStudentHome } from '../../lib/data.js'
-import { money, showMonth } from '../../lib/format.js'
+import { money } from '../../lib/format.js'
 import { feeStatus, percent } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
@@ -35,7 +35,7 @@ export default function StudentHome() {
           <Link className="ui-btn ui-btn-primary" to="/student/attendance">My Attendance <i className="fas fa-arrow-right" /></Link>
         </div>
 
-        <div className="ui-section-title">Fee{fee && ` · ${showMonth(fee.fee_period)}`}</div>
+        <div className="ui-section-title">Fee{fee && ` · ${fee.semester}`}</div>
         <div className="ui-stats">
           <Stat to="/student/fees" tone="blue" icon="fas fa-file-invoice" label="Total Fee" value={money(fee?.total_fee)} />
           <Stat to="/student/fees" tone="green" icon="fas fa-check-circle" label="Paid Fee" color="#15803D" value={money(fee?.paid_fee)} />

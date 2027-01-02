@@ -24,6 +24,7 @@ const LOAD = {
     '': () => import('./pages/hod/Home.jsx'),
     teachers: () => import('./pages/hod/Teachers.jsx'), 'teachers/add': teacherForm, 'teachers/:id': teacherForm,
     students: () => import('./pages/hod/Students.jsx'), 'students/add': studentForm, 'students/:id': studentForm,
+    promote: () => import('./pages/hod/Promote.jsx'),
     courses: () => import('./pages/hod/Courses.jsx'), 'courses/add': courseForm, 'courses/:id': courseForm,
     subjects: () => import('./pages/hod/Subjects.jsx'), 'subjects/add': subjectForm, 'subjects/:id': subjectForm,
     sessions: () => import('./pages/hod/Sessions.jsx'), 'sessions/add': sessionForm, 'sessions/:id': sessionForm,

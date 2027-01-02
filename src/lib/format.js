@@ -17,7 +17,6 @@ export function showDay(iso) { // Thu, 03 Dec 2026
 }
 export const showShort = (iso) => showDate(iso).slice(0, 6) // 03 Dec
 export const showMonth = (iso) => `${LONG[parts(`${iso}-01`)[1] - 1]} ${iso.slice(0, 4)}` // December 2026
-export const showMonthShort = (iso) => showDate(iso).slice(3) // Dec 2026
 export function showLong(iso) { // Dec. 3, 2026
   const [y, m, d] = parts(iso)
   return `${DOTTED[m - 1]} ${d}, ${y}`

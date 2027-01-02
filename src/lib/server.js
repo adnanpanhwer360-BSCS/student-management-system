@@ -1,5 +1,6 @@
 // Talks to the online database. Without internet it works on a copy kept on this computer,
 // and sends the changes by itself when the internet is back.
+import { ROLE_NAMES } from './menus.js'
 import { Problem } from './rules.js'
 
 // This address is public. Every request is checked by the server and by the database.
@@ -32,7 +33,10 @@ function signInAgain() {
   if (!again) return false
   const { id, login: who } = again
   again = null
-  checking = ask('login', who).then((found) => {
+  checking = ask('login', who).catch((e) => {
+    if (e instanceof Offline || e.status >= 500) throw e
+    return null // the password was changed
+  }).then((found) => {
     if (found?.id !== id || me?.id !== id) return false
     setMe({ ...me, token: found.token })
     return true
@@ -290,14 +294,16 @@ export const remove = (table, id) => change('remove', { table, id })
 export const readMessages = (from) => change('seen', { from })
 
 // ---------- accounts: only with internet ----------
-async function account(action, body, file) {
+async function account(action, body, file, what = 'Accounts can be changed') {
+  let done
   try {
-    await ask(action, body, file)
+    done = await ask(action, body, file)
   } catch (e) {
-    throw e instanceof Offline ? new Problem('No internet connection. Accounts can be changed only with internet.') : e
+    throw e instanceof Offline ? new Problem(`No internet connection. ${what} only with internet.`) : e
   }
   for (const v of tables.values()) v.at = 0
   channel.postMessage('changed')
+  return done
 }
 
 // A phone photo can be very big. It is shown small, so a small copy is sent.
@@ -320,27 +326,38 @@ async function smaller(photo) {
 export const addAccount = async ({ password, photo, role, ...person }, details) => account('addAccount', { person, role, password, details }, await smaller(photo))
 export const editAccount = async (id, { password, photo, removePhoto, ...person }, details) => account('editAccount', { id, person, password, details, removePhoto }, await smaller(photo))
 export const removeAccount = (id) => account('removeAccount', { id })
+export const promote = (body) => account('promote', body, null, 'Students can be promoted')
 
 // ---------- sign in ----------
+// `email` is the username or the email, with exact capital and small letters.
 export async function login(email, password, role) {
-  const name = `login:${email.trim().toLowerCase()}:${role}`
-  const old = await raw.get(name).catch(() => null)
-  const salt = old?.salt ?? crypto.getRandomValues(new Uint8Array(16))
-  const making = keyFrom(password, salt)
+  const nameOf = (who, r = role) => `login:${who.trim()}:${r}`
+  const get = (name) => raw.get(name).catch(() => null)
+  const old = await get(nameOf(email))
   clear()
   try {
-    const found = await ask('login', { email, password, role }, null, old ? 10000 : 25000)
-    if (!found) return null
-    const key = await making
+    const { username, email: mail, ...found } = await ask('login', { email, password, role }, null, old ? 10000 : 25000)
+    // The same person can type the username or the email. Both open the same copy on this computer.
+    const names = [mail, username].map((who) => nameOf(who))
+    const saved = [old, ...await Promise.all(names.map(get))].find((x) => x?.id === found.id)
+    const salt = saved?.salt ?? crypto.getRandomValues(new Uint8Array(16))
+    const key = await keyFrom(password, salt)
     setMe({ ...found, key })
-    raw.set(name, { id: found.id, salt, ...(await lock(key, found)) }).catch(() => {})
+    const box = { id: found.id, salt, ...(await lock(key, found)) }
+    for (const name of names) raw.set(name, box).catch(() => {})
     setOffline(false)
   } catch (e) {
     if (!(e instanceof Offline)) throw e
     // Without internet: the right password opens the copy on this computer
-    if (!old) throw new Problem('No internet connection. Sign in once with internet first.')
-    const key = await making
-    const found = await unlock(key, old).catch(() => null)
+    const open = async (box) => { const key = await keyFrom(password, box.salt); return { key, found: await unlock(key, box).catch(() => null) } }
+    if (!old) {
+      for (const [r, label] of Object.entries(ROLE_NAMES)) {
+        const other = r !== role && await get(nameOf(email, r))
+        if (other && (await open(other)).found) throw new Problem(`This is a ${label} account. Please choose the ${label} tab and sign in again.`, { cause: e })
+      }
+      throw new Problem('No internet connection. Sign in once with internet first. Capital and small letters must match exactly.', { cause: e })
+    }
+    const { key, found } = await open(old)
     if (!found) return null
     setMe({ ...found, key })
     again = { id: found.id, login: { email, password, role } }

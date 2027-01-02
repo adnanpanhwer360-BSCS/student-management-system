@@ -76,10 +76,11 @@ export default function Login() {
           </div>
 
           <div ref={fields}>
-            <label className="lg-label" htmlFor="loginEmail">Email address</label>
+            <label className="lg-label" htmlFor="loginEmail">Username or email</label>
             <div className="lg-field">
               <input
-                type="email" id="loginEmail" placeholder="name@email.com" autoComplete="username" required
+                type="text" id="loginEmail" placeholder="Username or email" autoComplete="username" required
+                autoCapitalize="none" autoCorrect="off" spellCheck={false}
                 value={email} onChange={(e) => setEmail(e.target.value)}
               />
             </div>
@@ -88,7 +89,7 @@ export default function Login() {
             <div className="lg-field">
               <input
                 type={show ? 'text' : 'password'} id="loginPassword" placeholder="Enter your password"
-                autoComplete="current-password" required
+                autoComplete="current-password" required autoCapitalize="none" autoCorrect="off" spellCheck={false}
                 value={password} onChange={(e) => setPassword(e.target.value)}
                 onKeyUp={(e) => setCaps(e.getModifierState('CapsLock'))} onBlur={() => setCaps(false)}
               />

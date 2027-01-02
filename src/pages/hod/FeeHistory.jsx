@@ -4,13 +4,13 @@ import { useSearch } from '../../components/Lists.jsx'
 import Page from '../../components/Page.jsx'
 import { deleteFee, getFeeHistory } from '../../lib/data.js'
 import { useFlash } from '../../lib/forms.jsx'
-import { rs, showDate, showMomentDay, showMonth } from '../../lib/format.js'
-import { feeStatus, feeTypeName } from '../../lib/rules.js'
+import { rs, showDate, showMomentDay } from '../../lib/format.js'
+import { bySemester, feeStatus, feeTypeName } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 const NONE = []
 const STATUS = ['All', 'Paid', 'Partial', 'Unpaid']
-const text = (f) => [showMonth(f.fee_period), feeTypeName(f.fee_type), f.semester, rs(f.total_fee), rs(f.paid_fee), feeStatus(f)]
+const text = (f) => [f.semester, feeTypeName(f.fee_type), rs(f.total_fee), rs(f.paid_fee), feeStatus(f)]
 const whole = (n) => `Rs. ${Math.round(n).toLocaleString('en-US')}`
 
 // Counts up from 0 to the value
@@ -36,9 +36,10 @@ export default function FeeHistory() {
   const flash = useFlash()
   const [status, setStatus] = useState('All')
   const [type, setType] = useState('')
+  const [semester, setSemester] = useState('')
   const [open, setOpen] = useState(() => new Set())
   const fees = load.data?.fees ?? NONE
-  const filtered = useMemo(() => fees.filter((f) => (status === 'All' || feeStatus(f) === status) && (!type || f.fee_type === type)), [fees, status, type])
+  const filtered = useMemo(() => fees.filter((f) => (status === 'All' || feeStatus(f) === status) && (!type || f.fee_type === type) && (!semester || f.semester === semester)), [fees, status, type, semester])
   const [shown, search, setSearch] = useSearch(filtered, text)
 
   const total = fees.reduce((n, f) => n + f.total_fee, 0)
@@ -85,17 +86,21 @@ export default function FeeHistory() {
                 ))}
               </div>
               <div className="fh-tools">
+                <select className="form-control form-control-sm" style={{ width: 150 }} aria-label="Semester" value={semester} onChange={(e) => setSemester(e.target.value)}>
+                  <option value="">All Semesters</option>
+                  {[...new Set(fees.map((f) => f.semester))].sort(bySemester).map((s) => <option key={s}>{s}</option>)}
+                </select>
                 <select className="form-control form-control-sm" style={{ width: 150 }} aria-label="Fee type" value={type} onChange={(e) => setType(e.target.value)}>
                   <option value="">All Types</option>
                   {[...new Set(fees.map((f) => f.fee_type))].map((t) => <option key={t} value={t}>{feeTypeName(t)}</option>)}
                 </select>
-                <input type="text" className="form-control form-control-sm" style={{ width: 210 }} placeholder="Search month or semester" aria-label="Search month or semester" value={search} onChange={(e) => setSearch(e.target.value)} />
+                <input type="text" className="form-control form-control-sm" style={{ width: 210 }} placeholder="Search semester or type" aria-label="Search semester or type" value={search} onChange={(e) => setSearch(e.target.value)} />
                 <button type="button" className="btn btn-outline-secondary btn-sm" onClick={() => setOpen(new Set(allOpen ? [] : fees.map((f) => f.id)))}><i className="fas fa-calendar-alt" /> {allOpen ? 'Hide dates' : 'Show dates'}</button>
               </div>
             </div>
             <div className="scroll-x">
               <table className="table fh-table">
-                <thead><tr><th>Fee Period</th><th>Type</th><th>Semester</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Semester</th><th>Type</th><th>Total</th><th>Paid</th><th>Remaining</th><th>Status</th><th>Action</th></tr></thead>
                 <tbody>
                   {shown.map((f) => {
                     const left = f.total_fee - f.paid_fee
@@ -103,9 +108,8 @@ export default function FeeHistory() {
                     return (
                       <Fragment key={f.id}>
                         <tr className={`fh-row ${isOpen ? 'open' : ''}`} onClick={(e) => !e.target.closest('a, button') && toggle(f.id)}>
-                          <td><div className="fh-month">{showMonth(f.fee_period)}</div></td>
+                          <td><div className="fh-month">{f.semester}</div></td>
                           <td><span className="type-badge">{feeTypeName(f.fee_type)}</span></td>
-                          <td>{f.semester ? <span className="class-badge">{f.semester}</span> : <span className="class-none">-</span>}</td>
                           <td>{rs(f.total_fee)}</td>
                           <td>{rs(f.paid_fee)}<div className="fh-mini"><div style={{ width: `${f.total_fee ? (f.paid_fee / f.total_fee) * 100 : 0}%` }} /></div></td>
                           <td><span className={left > 0 ? 'fh-due' : 'fh-clear'}>{rs(left)}</span></td>
@@ -119,7 +123,7 @@ export default function FeeHistory() {
                           </td>
                         </tr>
                         <tr className="fh-detail" style={isOpen ? { display: 'table-row' } : undefined}>
-                          <td colSpan="8">
+                          <td colSpan="7">
                             <div className="fh-detail-box">
                               <div className="fh-detail-item"><small>Due Date</small><span>{showDate(f.due_date, '-')}</span></div>
                               <div className="fh-detail-item"><small>Paid Date</small><span>{showDate(f.paid_date, '-')}</span></div>
@@ -130,7 +134,7 @@ export default function FeeHistory() {
                       </Fragment>
                     )
                   })}
-                  {fees.length === 0 && <tr><td colSpan="8" style={{ textAlign: 'center' }}>No Fee History Found</td></tr>}
+                  {fees.length === 0 && <tr><td colSpan="7" style={{ textAlign: 'center' }}>No Fee History Found</td></tr>}
                 </tbody>
               </table>
               {fees.length > 0 && shown.length === 0 && <div className="fh-empty" style={{ display: 'block' }}>No fees match this filter.</div>}

@@ -1,9 +1,11 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ListHead, useSearch } from '../../components/Lists.jsx'
 import Page from '../../components/Page.jsx'
 import { deleteSubject, getSubjects } from '../../lib/data.js'
 import { useFlash } from '../../lib/forms.jsx'
 import { plural } from '../../lib/format.js'
+import { bySemester } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 const NONE = []
@@ -12,7 +14,11 @@ const text = (s) => [s.id, s.name, s.course, s.teacher, s.semester]
 export default function Subjects() {
   const load = useLoad('subjects', getSubjects)
   const flash = useFlash()
-  const [shown, search, setSearch] = useSearch(load.data ?? NONE, text)
+  const [semester, setSemester] = useState('')
+  const all = load.data ?? NONE
+  const semesters = useMemo(() => [...new Set(all.map((s) => s.semester).filter(Boolean))].sort(bySemester), [all])
+  const filtered = useMemo(() => (semester ? all.filter((s) => s.semester === semester) : all), [all, semester])
+  const [shown, search, setSearch] = useSearch(filtered, text)
 
   async function remove(s) {
     if (!window.confirm('Delete this subject? This cannot be undone.')) return
@@ -23,7 +29,12 @@ export default function Subjects() {
   return (
     <Page title="Manage Subjects" load={load}>
       {flash.view}
-      <ListHead p="ss" title="Manage Subjects" placeholder="Search subjects" search={search} onSearch={setSearch} addTo="/hod/subjects/add" addText="+ Add Subject" />
+      <ListHead p="ss" title="Manage Subjects" placeholder="Search subjects" search={search} onSearch={setSearch} addTo="/hod/subjects/add" addText="+ Add Subject">
+        <select className="st-sel" aria-label="Semester" value={semester} onChange={(e) => setSemester(e.target.value)}>
+          <option value="">All Semesters</option>
+          {semesters.map((s) => <option key={s}>{s}</option>)}
+        </select>
+      </ListHead>
       <div className="ss-card">
         <div className="scroll-x">
           <table className="ss-table">
@@ -48,7 +59,7 @@ export default function Subjects() {
             </tbody>
           </table>
         </div>
-        <div className="ss-foot">{plural(load.data?.length ?? 0, 'subject')}</div>
+        <div className="ss-foot">{plural(filtered.length, 'subject')}</div>
       </div>
     </Page>
   )

@@ -338,8 +338,8 @@ html[data-theme="dark"] .mt-del { background:#7F1D1D; color:#FECACA !important; 
 .st-empty { padding:32px 16px; text-align:center; color:#64748B; }
 .st-foot { padding:12px 18px; color:#64748B; font-size:13px; border-top:1px solid #E2E8F0; background:#F8FAFC; }
 .st-wrap { overflow-x:auto; }
-#studentModal .modal-content { background: var(--ct-card); color: var(--ct-text); border: 1px solid var(--ct-border); border-radius: 12px; }
-#studentModal .modal-header, #studentModal .modal-footer { border-color: var(--ct-border); }
+:is(#studentModal, #promoteModal) .modal-content { background: var(--ct-card); color: var(--ct-text); border: 1px solid var(--ct-border); border-radius: 12px; }
+:is(#studentModal, #promoteModal) :is(.modal-header, .modal-footer) { border-color: var(--ct-border); }
 #studentModal .close { color: var(--ct-text); }
 .detail-pic { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 2px solid var(--ct-border); }
 .detail-row { display: flex; padding: 8px 0; border-bottom: 1px solid var(--ct-border); }
@@ -572,6 +572,9 @@ html[data-theme="dark"] .lv-chg { background:#334155; color:#F1F5F9; }
 .pg-take .att-leave-tag { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 8px; background: #FEF3C7; color: #92400E; font-size: 13px; font-weight: 700; }
 .pg-take .att-empty { padding: 28px 22px; text-align: center; color: #64748B; font-size: 14px; }
 .pg-take .att-footer { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; padding: 14px 22px; background: #F8FAFC; border-top: 1px solid #E2E8F0; }
+#promoteModal .modal-footer { gap: 8px; }
+.pr-tick { width: 18px; height: 18px; margin: 0; vertical-align: middle; accent-color: #2563EB; cursor: pointer; }
+.pg-promote .pr-name { margin: 0; font-size: 14px; color: inherit; cursor: pointer; }
 .pg-take .att-footer-note { font-size: 13px; color: #475569; }
 .pg-update, .pg-update input, .pg-update select, .pg-update button { font-family: 'Inter', system-ui, sans-serif; }
 .pg-update { color: #0F172A; }

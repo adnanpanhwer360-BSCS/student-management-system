@@ -20,10 +20,22 @@ export const check = (ok, message) => { if (!ok) throw new Problem(message) }
 // ---------- semester ----------
 export const OTHER = '__other__'
 const DEFAULT_SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Semester ${n}`)
+// After Semester 8. A graduated student is in no class, but keeps the login and all old records.
+export const GRADUATED = 'Graduated'
+export function nextSemester(semester) {
+  const i = DEFAULT_SEMESTERS.indexOf(semester)
+  return i < 0 ? null : DEFAULT_SEMESTERS[i + 1] ?? GRADUATED
+}
+// 'Semester 2' -> 2, used to put semesters in order
+export const semesterNo = (semester) => Number(/\d+/.exec(semester ?? '')?.[0] ?? (semester === GRADUATED ? 1000 : 0))
+export const bySemester = (a, b) => semesterNo(a) - semesterNo(b) || a.localeCompare(b)
+
+// A student is in the class of a subject only with the same course and the same semester
+export const inClass = (student, subject) => student.course_id === subject.course_id && !!subject.semester && student.semester === subject.semester
 
 // Semester 1 to 8, then the other semesters already saved on a student, subject or fee
 export function allSemesters(...lists) {
-  const known = new Set(DEFAULT_SEMESTERS.map((s) => s.toLowerCase()))
+  const known = new Set([...DEFAULT_SEMESTERS, GRADUATED].map((s) => s.toLowerCase()))
   const extra = []
   for (const { semester } of lists.flat()) {
     if (semester && !known.has(semester.toLowerCase())) {
@@ -49,6 +61,7 @@ export function readSemester({ semester, semester_other }, semesters, required =
     check(Number(text) >= 1, 'The semester number must be 1 or more.')
     text = `Semester ${Number(text)}`
   }
+  check(text.toLowerCase() !== GRADUATED.toLowerCase(), 'Please select a valid semester.')
   check(text.length <= 30, 'The semester name is too long (maximum 30 characters).')
   check(/^[\p{L}\p{N}_][\p{L}\p{N}_ .\-/()&]*$/u.test(text), 'The semester name can only have letters, numbers, spaces and - / . ( ) &')
   return semesters.find((s) => s.toLowerCase() === text.toLowerCase()) ?? text
@@ -161,7 +174,7 @@ export function cleanRules(r) {
 }
 
 // ---------- fees ----------
-export const FEE_TYPES = [['Monthly', 'Monthly Fee'], ['Exam', 'Exam Fee'], ['Admission', 'Admission Fee'], ['Annual', 'Annual Fee'], ['Transport', 'Transport Fee'], ['Other', 'Other']]
+export const FEE_TYPES = [['Semester', 'Semester Fee'], ['Exam', 'Exam Fee'], ['Admission', 'Admission Fee'], ['Annual', 'Annual Fee'], ['Transport', 'Transport Fee'], ['Other', 'Other']]
 export const feeTypeName = (type) => FEE_TYPES.find(([v]) => v === type)?.[1] ?? type
 export function feeStatus({ total_fee, paid_fee }) {
   if (paid_fee === 0) return 'Unpaid'

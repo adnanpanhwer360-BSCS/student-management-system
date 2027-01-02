@@ -52,7 +52,7 @@ function Form({ id, student = {}, courses, sessions, semesters, onSaved }) {
         </div>
         <div className="sf-sec">Account</div>
         <div className="sf-two">
-          {text('username', 'Username', { autoComplete: 'off' })}
+          {text('username', 'Username', { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false })}
           {text('email', 'Email', { type: 'email', autoComplete: 'off' })}
           <div className={id ? 'sf-full' : undefined}>
             <label className="sf-label" htmlFor="password">{id ? 'New Password' : 'Password'}</label>
@@ -80,7 +80,7 @@ function Form({ id, student = {}, courses, sessions, semesters, onSaved }) {
           </div>
           <div>
             <label className="sf-label" htmlFor="semester">Semester</label>
-            <SemesterField form={form} options={semesters} css="form-control" required={!id} />
+            <SemesterField form={form} options={semesters} css="form-control" required />
           </div>
           <div>
             <label className="sf-label" htmlFor="session_id">Session Year</label>

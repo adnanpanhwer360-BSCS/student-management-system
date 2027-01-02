@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Bar, Ring } from '../../components/Attendance.jsx'
 import Page from '../../components/Page.jsx'
-import { getMyAttendance } from '../../lib/data.js'
+import { getMyAttendance, sumUp } from '../../lib/data.js'
 import { plural, showMonth } from '../../lib/format.js'
-import { isoDay, today } from '../../lib/rules.js'
+import { bySemester, isoDay, today } from '../../lib/rules.js'
 import { useLoad } from '../../lib/useLoad.js'
 
 export default function Attendance() {
@@ -11,7 +11,11 @@ export default function Attendance() {
   return <Page title="My Attendance" load={load}>{() => <Report {...load.data} />}</Page>
 }
 
-function Report({ student, subjects, totals, overall, level }) {
+function Report({ student, subjects: all }) {
+  // Opens with the semester of today. Older semesters stay in the list.
+  const semesters = [...new Set(all.map((s) => s.semester).filter(Boolean))].sort(bySemester)
+  const [semester, setSemester] = useState(() => (semesters.includes(student.semester) ? student.semester : ''))
+  const { subjects, totals, overall, level } = sumUp(all.filter((s) => !semester || s.semester === semester))
   // Opens the first subject below 75%, otherwise the first subject
   const [picked, setPicked] = useState(() => (subjects.find((s) => s.need) ?? subjects[0])?.id)
   const short = subjects.filter((s) => s.held > 0 && s.percent < 75).length
@@ -42,8 +46,15 @@ function Report({ student, subjects, totals, overall, level }) {
       </div>
 
       <div className="att-card flush">
-        <div className="att-head"><div className="att-head-title">My Subjects</div></div>
-        {subjects.length === 0 ? <div className="att-empty">No subjects found for your course.</div> : (
+        <div className="att-head"><div className="att-head-title">My Subjects</div>
+          {semesters.length > 1 && (
+            <select className="st-sel" aria-label="Semester" value={semester} onChange={(e) => setSemester(e.target.value)}>
+              <option value="">All Semesters</option>
+              {semesters.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          )}
+        </div>
+        {subjects.length === 0 ? <div className="att-empty">No subjects found for your course and semester.</div> : (
           <div className="scroll-x">
             <table className="att-table">
               <thead><tr><th>Subject</th><th style={{ width: 60 }}>Held</th><th style={{ width: 70 }}>Present</th><th style={{ width: 70 }}>Absent</th><th style={{ width: 60 }}>Leave</th><th style={{ width: 190 }}>Attendance %</th><th style={{ width: 220 }}>Status</th></tr></thead>

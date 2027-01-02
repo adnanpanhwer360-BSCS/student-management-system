@@ -10,6 +10,7 @@ export const MENUS = {
       items: [
         { to: '/hod/teachers', label: 'Manage Teacher', icon: 'fas fa-users' },
         { to: '/hod/students', label: 'Manage Student', icon: 'fas fa-user-graduate' },
+        { to: '/hod/promote', label: 'Promote Students', icon: 'fas fa-level-up-alt' },
         { to: '/hod/messages', label: 'Messages', icon: 'far fa-comments', count: 'messages' },
       ],
     },
